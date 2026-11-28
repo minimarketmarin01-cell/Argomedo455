@@ -4628,6 +4628,9 @@ async function cargarConfigCambio(){
 // (más de 1 MB): era casi la mitad de la transferencia diaria. Ahora se piden como máximo cada 10 minutos, en modo
 // compacto; tras editar un lote (vcRefreshCurrentView) se piden de inmediato.
 let _vencPendTs=0,_vencPendEnCurso=false;
+// Lotes de San Jorge dentro de su ventana de 7 días (para informar al vendedor al armar el pedido).
+let LOTES_SJ_AVISO=[];
+function _isoCorto(iso){const m=/^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso||''));return m?m[3]+'/'+m[2]:'';}
 async function cargarVencidosPendientes(forzar){
   if(!forzar&&(_vencPendEnCurso||Date.now()-_vencPendTs<10*60*1000))return;
   _vencPendEnCurso=true;
@@ -4637,8 +4640,13 @@ async function cargarVencidosPendientes(forzar){
     if(dia)j={ok:true,lotes:dia.lotes};
     else{const res=await fetch(SYNC_URL+(SYNC_URL.indexOf('?')<0?'?':'&')+'action=vencimientos&compacto=1');j=await res.json();if(j&&j.ok)j.lotes=(j.lotes||[]).filter(_sinPanCastano);}
     if(j&&j.ok){
-      const mapVenc={}, mapRet={};
+      const mapVenc={}, mapRet={}, sjAviso=[];
       (j.lotes||[]).forEach(l=>{
+        // San Jorge: lotes que vencen en 7 días o menos, para avisar al vendedor al armar el pedido (nota de crédito).
+        if(String(l.categoria||'').trim().toUpperCase()==='SAN JORGE'&&l.estado!=='Retirado'&&l.estado!=='Revisado'){
+          const dias=_diasVenc(l.fechaVencimiento);
+          if(dias!=null&&dias>=0&&dias<=7)sjAviso.push({filaIndex:l.filaIndex,sku:l.sku,nombre:l.nombre,cantidad:l.cantidad,fechaVencimiento:l.fechaVencimiento,dias:dias,informado:l.informadoVendedor||null});
+        }
         if(CATEGORIAS_CAMBIO.indexOf(l.categoria)<0)return;
         // 'Vencido' = todavía no se ha descontado del stock real (se resta acá, en el cálculo)
         if(l.estado==='Vencido')mapVenc[l.sku]=(mapVenc[l.sku]||0)+(Number(l.cantidad)||0);
@@ -4646,6 +4654,7 @@ async function cargarVencidosPendientes(forzar){
         if(l.estado==='Retirado')mapRet[l.sku]=(mapRet[l.sku]||0)+(Number(l.cantidad)||0);
       });
       VENCIDOS_POR_SKU=mapVenc;
+      LOTES_SJ_AVISO=sjAviso;
       RETIRADOS_POR_SKU=mapRet;
       _vencPendTs=Date.now();
       render();   // refresca la tabla/tarjeta con los datos ya cargados
@@ -5900,7 +5909,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-11-28.3';
+const APP_VERSION='2026-11-28.4';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -13352,6 +13361,7 @@ function vcFilaHtml(l){
     <div class="vc-row" data-fi-row="${l.filaIndex}">
       <div class="nom">${l.prioridad||''} ${l.nombre}</div>
       ${metaLinea}
+      ${l.informadoVendedor?`<div class="cat" style="margin-top:4px;font-weight:700;color:var(--verde)">✓ Informado al vendedor el ${_isoCorto(l.informadoVendedor)}</div>`:''}
       ${estadoLinea}
       ${notaExtra}
       <button type="button" class="vc-lotes-link" data-lotes="${l.filaIndex}" data-sku="${l.sku}">Ver lotes de este producto</button>
@@ -17899,7 +17909,7 @@ function cp2MostrarCalendario(inp,alElegir){
   };
   pintar();
 }
-function abrirConfirmarPedido({provNombre,lines,fechaSugerida,notaExtra,onConfirm}){
+function abrirConfirmarPedido({provNombre,lines,fechaSugerida,notaExtra,onConfirm,sjLotes}){
   let modal=document.getElementById('cp2-ov');
   if(!modal){
     modal=document.createElement('div');
@@ -17920,6 +17930,14 @@ function abrirConfirmarPedido({provNombre,lines,fechaSugerida,notaExtra,onConfir
   }
   const totalCosto=lines.reduce((s,l)=>s+l.cost,0);
   document.getElementById('cp2-resumen').textContent='Vas a confirmar el pedido a '+provNombre+': '+lines.length+' producto'+(lines.length===1?'':'s')+' · '+peso(totalCosto)+'. Esto evita que el pedido se duplique si vuelves a mirar estos productos.'+(notaExtra?(' '+notaExtra):'');
+  {
+    let sj=document.getElementById('cp2-sj');
+    if(!sj){sj=document.createElement('div');sj.id='cp2-sj';const f=document.getElementById('cp2-fecha');f.parentNode.insertBefore(sj,f.previousElementSibling||f);}
+    if(sjLotes&&sjLotes.length){
+      sj.innerHTML='<label style="display:flex;align-items:flex-start;gap:8px;margin:0 0 12px;padding:9px 10px;border:1.5px solid var(--border-control);border-radius:var(--r-md);font-size:13px;line-height:1.4;cursor:pointer"><input type="checkbox" id="cp2-sj-chk" checked style="width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--action,#2E7D32)"><span><b>Avisar a San Jorge '+sjLotes.length+' producto'+(sjLotes.length===1?'':'s')+' por vencer</b> (nota de crédito): se agregan al mensaje y quedan marcados como informados.<br><span style="opacity:.8">'+sjLotes.slice(0,6).map(x=>String(x.nombre).replace(/</g,'&lt;')+' ('+x.cantidad+', vence '+x.fechaVencimiento+')').join(' · ')+(sjLotes.length>6?' · …':'')+'</span></span></label>';
+      sj.style.display='';
+    }else{sj.innerHTML='';sj.style.display='none';}
+  }
   const fechaInp=document.getElementById('cp2-fecha');
   fechaInp.value=fechaSugerida||isoLocalDate(estimarFechaLlegada(provNombre));
 
@@ -18026,11 +18044,19 @@ document.getElementById('btn-clear').onclick=()=>{
 // flujo (uno con el modal de fecha, el otro sin) — de ahí que "parecieran lo mismo" pero con
 // detalles distintos (uno pedía fecha, el otro no). Ahora hay una sola implementación; lo que
 // cambia por botón es el ícono, el canal, y si copia al portapapeles.
+async function rvMarcarInformados(ids){
+  try{
+    const res=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'marcar_informado',payload:{filaIndexes:ids,informadoPor:''}})});
+    const j=await res.json();
+    if(j&&j.ok){showToast('San Jorge: '+j.informados+' lote'+(j.informados===1?'':'s')+' marcado'+(j.informados===1?'':'s')+' como informado'+(j.informados===1?'':'s'));try{cargarVencidosPendientes();}catch(e){}}
+    else showToast('No se pudo marcar como informado: '+((j&&j.error)||'error'),'error');
+  }catch(e){showToast('No se pudo marcar como informado (sin conexión)','error');}
+}
 function confirmarPedidoConCanal(canal){
   const soloEsteProv=soloEsteProveedor();
   const lines=currentOrderVisible();
   const provNombre=soloEsteProv?state.prov:(canal==='whatsapp'?'(varios)':'el proveedor');
-  let txt=null;
+  let txt=null,txtSJ=null,sjPend=[];
   if(canal==='whatsapp'){
     const cambiosMap={};
     currentCambios().forEach(c=>{cambiosMap[c.it.ref]=c.cambio;});
@@ -18058,6 +18084,13 @@ function confirmarPedidoConCanal(canal){
       soloCambio.forEach(c=>{txt+=`• ${c.nombre}\n  🔄 Cambio: ${cambiosMap[c.it.ref]} unidades\n`;});
     }
     if(state.prov==='CCU'&&soloEsteProv){const p=ccuMixedPacks();if(p>0)txt+=`\n(Retornables 2.5L: ${p} packs → -${SCALES.ccu_ret.dtoG[ccuTierIdx(p)]}%)`;}
+    // San Jorge: sección para avisar de lo que vence pronto (nota de crédito) — se incluye si el usuario lo deja marcado al confirmar.
+    if(soloEsteProv&&String(state.prov||'').trim().toUpperCase()==='SAN JORGE'){
+      sjPend=(LOTES_SJ_AVISO||[]).filter(x=>!x.informado);
+      if(sjPend.length){
+        txtSJ=txt+`\n*Productos por vencer (para nota de crédito):*\n`+sjPend.map(x=>`• ${x.nombre} — ${x.cantidad} u — vence ${x.fechaVencimiento}`).join('\n')+`\nSeguiremos vendiendo hasta la fecha; lo que quede se lo entregamos para la nota de crédito.\n`;
+      }
+    }
   }else if(!lines.length){
     showToast('No hay productos en el pedido de este proveedor');return; // edge case
   }
@@ -18067,7 +18100,11 @@ function confirmarPedidoConCanal(canal){
     lines,
     fechaSugerida:_fechaPedidoConfirmadoCargado,
     notaExtra:canal==='whatsapp'?'Además se copiará el mensaje para pegarlo en WhatsApp.':null,
+    sjLotes:sjPend,
     onConfirm:async(fecha)=>{
+      const chkSJ=document.getElementById('cp2-sj-chk');
+      const usarSJ=!!(txtSJ&&sjPend.length&&chkSJ&&chkSJ.checked);
+      if(usarSJ)txt=txtSJ;
       const btn=document.getElementById(btnId);
       if(btn)btn.disabled=true;
       // Los productos que se sacaron de un pedido confirmado que se estaba editando (ver
@@ -18086,6 +18123,7 @@ function confirmarPedidoConCanal(canal){
       render();persistUI();
       if(canal==='whatsapp'){
         const copiado=()=>{showToast('Pedido copiado ✓ Pégalo en WhatsApp'+(lines.length?' · carrito vaciado':''));btn.classList.add('copied');setTimeout(()=>btn.classList.remove('copied'),1400);};
+        if(usarSJ){rvMarcarInformados(sjPend.map(x=>x.filaIndex));}
         if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(copiado,()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();copiado();});
         else{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();copiado();}
       }else{

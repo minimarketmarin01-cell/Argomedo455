@@ -4053,7 +4053,34 @@ function _diasHastaVencRv(fechaTxt) {
   const [y, m, d] = fechaISO().split("-").map(Number);
   return Math.round((venc - new Date(y, m - 1, d)) / 86400000);
 }
-async function destinoVencidoRv(env, categoria, tabla) {
+// San Jorge hace la nota de crédito de lo que sobra al vencer, con la condición de AVISARLE ANTES de que venza
+// (igual que en Marín 376). "Informado" deja la fecha en el lote; no mueve stock ni lo saca de la venta.
+async function accionMarcarInformado(env, payload) {
+  payload = payload || {};
+  const ids = (Array.isArray(payload.filaIndexes) ? payload.filaIndexes : []).map(Number).filter(n => n > 0);
+  if (!ids.length) throw new Error("No hay lotes para marcar como informados");
+  const hoy = fechaISO();
+  let n = 0;
+  for (const id of ids) {
+    const r = await run(env,
+      "UPDATE vencimientos SET informado_vendedor = ?, informado_por = ? WHERE id = ? AND informado_vendedor IS NULL AND COALESCE(estado,'') NOT IN ('Revisado','Retirado')",
+      hoy, payload.informadoPor || "", id);
+    n += (r.meta && r.meta.changes) || 0;
+  }
+  await logMsg(env, "📨 San Jorge: " + n + " lote(s) informados al vendedor");
+  return { ok: true, informados: n, fecha: hoy };
+}
+async function destinoVencidoRv(env, categoria, tabla, lote) {
+  // San Jorge: va a Pendientes (nota de crédito) solo si se informó al vendedor antes de vencer; si no, merma.
+  if (String(categoria || "").trim().toUpperCase() === "SAN JORGE") {
+    const inf = lote && lote.informado_vendedor;
+    const venc = lote && parseFechaDDMMAAAA(lote.fecha_vencimiento);
+    if (inf && venc) {
+      const [y, m, d] = String(inf).split("-").map(Number);
+      if (new Date(y, m - 1, d) <= venc) return { destino: "pendientes", regla: "San Jorge: informado antes de vencer (nota de crédito)" };
+    }
+    return { destino: "merma", regla: "San Jorge: no se informó antes de vencer" };
+  }
   const tipo = vidaUtilCat(categoria, tabla).tipo;
   return tipo === "cambio"
     ? { destino: "pendientes", regla: "Proveedor con cambio: Pendientes" }
@@ -4078,9 +4105,9 @@ async function planRevisionVencidos(env, items) {
       if (resto <= 0) break;
       const tomar = Math.min(resto, Number(l.cantidad));
       resto -= tomar; tomados.add(l.id);
-      const dest = await destinoVencidoRv(env, l.categoria, tabla);
+      const dest = await destinoVencidoRv(env, l.categoria, tabla, l);
       lineas.push({ filaIndex: l.id, sku, producto: l.producto, categoria: l.categoria, lote: l.lote || "", fechaVencimiento: l.fecha_vencimiento,
-        cantidadLote: Number(l.cantidad), retiradas: tomar, vendidas: Number(l.cantidad) - tomar, unidad: l.unidad || "un", destino: dest.destino, regla: dest.regla });
+        cantidadLote: Number(l.cantidad), retiradas: tomar, vendidas: Number(l.cantidad) - tomar, unidad: l.unidad || "un", destino: dest.destino, regla: dest.regla, informadoVendedor: l.informado_vendedor || null });
     }
     if (resto > 0) {
       const dest = await destinoVencidoRv(env, prod ? prod.categoria : "", tabla);
@@ -6565,13 +6592,14 @@ const _servidor = {
           filaIndex: r.id, sku: r.sku, nombre: r.producto, categoria: r.categoria, unidad: r.unidad,
           lote: r.lote, cantidad: r.cantidad, fechaVencimiento: r.fecha_vencimiento, estado: r.estado,
           prioridad: r.prioridad, accion: r.accion, precioRecomendado: r.precio_recomendado || null,
-          costoUsado: r.costo_usado || null, costoOrigen: r.costo_origen, fechaRetiro: r.fecha_retiro || null
+          costoUsado: r.costo_usado || null, costoOrigen: r.costo_origen, fechaRetiro: r.fecha_retiro || null,
+          informadoVendedor: r.informado_vendedor || null
         }));
         // ?compacto=1: para el aviso de vencidos la app solo necesita unos pocos campos; sin `lista` (los mismos lotes con
         // todas las columnas, que duplicaba el tamaño). Ver cargarVencidosPendientes.
         if (url.searchParams.get("compacto") === "1") {
           return json({ ok: true, lotes: lotes.map(l => ({ filaIndex: l.filaIndex, sku: l.sku, nombre: l.nombre, categoria: l.categoria,
-            cantidad: l.cantidad, fechaVencimiento: l.fechaVencimiento, estado: l.estado })) });
+            cantidad: l.cantidad, fechaVencimiento: l.fechaVencimiento, estado: l.estado, informadoVendedor: l.informadoVendedor })) });
         }
         return json({ ok: true, lotes });   // `lista` (los mismos lotes con todas las columnas) no la usa la app: duplicaba el tamaño
       }
@@ -6596,6 +6624,12 @@ const _servidor = {
       // POST { action:'revisar_lote', payload:{filaIndex,revisadoPor,resultado,cantidad?} } →
       // cierra o retira un lote (portado de Marín 376, Fase 2 — ver accionRevisarLote).
       // Respuesta envuelta en `fila`, como la espera el frontend de Marín.
+      // POST { action:'marcar_informado', payload:{filaIndexes,informadoPor} } → San Jorge: lotes informados al vendedor.
+      if (action === "marcar_informado") {
+        const r = await accionMarcarInformado(env, payload);
+        await marcarCatalogoActualizado(env);
+        return json(r);
+      }
       if (action === "revision_vencidos_plan") {
         return json(await accionRevisionVencidosPlan(env, payload));
       }
