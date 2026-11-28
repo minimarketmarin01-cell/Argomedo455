@@ -7472,6 +7472,9 @@ const _servidor = {
         // "Recalcular" a mano en el módulo, así que quedaba vacía indefinidamente.
         try { await calcularABC(env, 30); } catch (e) { await logMsg(env, "⚠️ No se pudo recalcular ABC: " + e.message); }
       }
+      // Vencimientos: cada hora se ajustan los lotes a lo vendido ("más antiguo primero") y se recalculan los estados
+      // (Vigente / Por vencer / Vencido). Antes solo pasaba si alguien lo pedía a mano, y los estados quedaban viejos.
+      try { await recalcularVencimientosD1(env); } catch (e) { await logMsg(env, "⚠️ No se pudo recalcular vencimientos: " + e.message); }
       // Avisos al celular apagados (nadie los revisa y cada chequeo leía vencimientos y ventas completos).
       // Para reactivarlos, AVISOS_PUSH = true: vuelven a las 08:00 y 15:00.
       if (AVISOS_PUSH && (hh === "08" || hh === "15")) {

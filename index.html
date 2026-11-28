@@ -5896,7 +5896,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-11-27.1';
+const APP_VERSION='2026-11-28.1';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -15317,6 +15317,17 @@ function rcAplicarSinVencimiento(it){
   if(simple){const bf=document.getElementById('rc-bonif');if(bf&&bf.checked){bf.checked=false;try{rcBonifActualizar();}catch(e){}}}
   if(sin){['rc-fecha','rc-fecha-dd','rc-fecha-mm','rc-fecha-aaaa'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});}
 }
+// Cantidad sospechosa: 500 o más, o 50 o más y más de lo que se vendió en 3 meses (mín. 10). Evita casos como el
+// Volt de Los Cumpas, que quedó con 25.184 u por escribir un código de barras en la cantidad.
+function rcCantidadSospechosa(it,c){
+  const n=Number(c)||0,u90=Math.max(Number(it&&it.u90)||0,10);
+  return n>=500||(n>=50&&n>u90);
+}
+function rcMsgCantidadAlta(it,c,accion){
+  const u90=Math.round(Number(it&&it.u90)||0);
+  return '⚠️ Cantidad muy alta\n\n'+accion+' '+fmt1(c)+' '+(it&&it.peso?'kg':'u')+' de "'+(it?it.nombre:'')+'".\n'+
+    'En los últimos 3 meses se vendieron '+fmt1(u90)+'.\n\n¿Está bien esa cantidad? Revisa que no sea un código de barras.';
+}
 function rcPick(ref){
   const it=(DB.items||[]).find(i=>i.ref===ref);
   if(!it)return;
@@ -15546,6 +15557,7 @@ async function rcAjustarGuardar(){
   if(val===''){showToast('Escribe la cantidad contada primero');campoError(inp,'Escribe la cantidad contada primero');return;}
   const nuevo=Number(val);
   if(isNaN(nuevo)||nuevo<0){showToast('Cantidad inválida');return;}
+  if(rcCantidadSospechosa(it,nuevo)&&!await dlgConfirm(rcMsgCantidadAlta(it,nuevo,'El stock quedará en')))return;
   const btn=document.getElementById('rc-ajustar-guardar');
   btn.disabled=true;btn.textContent='…';
   try{
@@ -16161,6 +16173,8 @@ document.getElementById('rc-guardar').onclick=async()=>{
   // accidentales (doble tap sin querer) que sumaban stock de más. Solo se pregunta cuando
   // realmente va a sumar stock (cantidad>0) — guardar solo precio/costo/proveedor/sector
   // (cantidad=0, ver más abajo) no toca stock y no tiene ese riesgo.
+  // Cantidad fuera de lo normal (p. ej. un código de barras escrito como cantidad): se confirma aparte antes de sumar.
+  if(cantidad>0&&rcCantidadSospechosa(it,cantidad)&&!await dlgConfirm(rcMsgCantidadAlta(it,cantidad,'Vas a SUMAR')))return;
   if(cantidad>0&&!await dlgConfirm('¿Confirmar '+'recepción'+((document.getElementById('rc-bonif')||{}).checked?' BONIFICADA (gratis)':'')+' en '+LOCAL_NOMBRE+' de '+fmt1(cantidad)+' '+(it.peso?'kg':'u')+' de "'+it.nombre+'"?'+(danadas>0?'\n\n⚠️ '+fmt1(danadas)+' llegaron dañadas: se reciben y pasan a Pendientes para cambio.':'')+'\n\nEl stock quedará en '+fmt1(Math.max(0,Number(it.stock)||0)+cantidad-danadas)+'.'))return;
   const provInput=(document.getElementById('rc-prov-input').value||'').trim().toUpperCase();
   const provActual=(it.prov&&it.prov!=='SIN PROVEEDOR')?it.prov:'';
