@@ -5900,7 +5900,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-11-28.2';
+const APP_VERSION='2026-11-28.3';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -14223,7 +14223,7 @@ document.getElementById('vc-guardar').onclick=async()=>{
   const cantidad=Number(document.getElementById('vc-cantidad').value)||0;
   const fecha=fmtDateInputToDDMMAAAA(document.getElementById('vc-fecha').value);
   const lote=document.getElementById('vc-lote').value.trim();
-  if(fecha&&fechaVencYaPaso(fecha)&&!await dlgConfirm(msgFechaYaPaso(fecha)))return;
+  if(fecha&&fechaVencYaPaso(fecha)){rcAvisarFaltante({msg:msgFechaYaPaso(fecha),campo:campoFechaMala(fecha,'vc-fecha')});return;}
   btn.disabled=true;btn.textContent='Guardando…';
   try{
     const res=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'lote_nuevo',payload:{
@@ -15344,7 +15344,15 @@ function fechaVencYaPaso(f){
 function msgFechaYaPaso(f){
   const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(f||''));
   let sug='';if(m){const h=new Date();h.setHours(0,0,0,0);let y=+m[3];while(new Date(y,+m[2]-1,+m[1])<h)y++;sug=m[1]+'/'+m[2]+'/'+y;}
-  return '⚠️ La fecha de vencimiento '+f+' ya pasó.\n\n'+(sug?'¿Quisiste poner '+sug+'?\n\n':'')+'Toca Cancelar para corregirla, o confirma si de verdad ya viene vencido.';
+  return 'Fecha de vencimiento incorrecta: '+f+' ya pasó.'+(sug?' Revisa el año (¿'+sug+'?)':' No se puede ingresar una fecha anterior a hoy.');
+}
+// Qué casilla corregir: si la fecha es de este mes (día ya pasado) se apunta al día; en cualquier otro caso al año,
+// que es el error típico (p. ej. 20/01/2026 cuando era 2027).
+function campoFechaMala(f,pref){
+  const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(f||''));const h=new Date();
+  if(!m)return pref+'-dd';
+  if(+m[3]===h.getFullYear()&&+m[2]===h.getMonth()+1)return pref+'-dd';
+  return pref+'-aaaa';
 }
 function rcPick(ref){
   const it=(DB.items||[]).find(i=>i.ref===ref);
@@ -15489,6 +15497,7 @@ function rcFaltante(){
   }
   const fecha=fmtDateInputToDDMMAAAA(document.getElementById('rc-fecha').value);
   if(!fecha&&(esCategoriaCambio(it.prov)||rcExigeVencimiento(it)))return{msg:'Falta la fecha de vencimiento ("'+it.prov+'" la exige)',campo:'rc-fecha-dd'};
+  if(fecha&&fechaVencYaPaso(fecha))return{msg:msgFechaYaPaso(fecha),campo:campoFechaMala(fecha,'rc-fecha')};
   return null;
 }
 function rcAvisarFaltante(f){
@@ -16191,7 +16200,6 @@ document.getElementById('rc-guardar').onclick=async()=>{
   // accidentales (doble tap sin querer) que sumaban stock de más. Solo se pregunta cuando
   // realmente va a sumar stock (cantidad>0) — guardar solo precio/costo/proveedor/sector
   // (cantidad=0, ver más abajo) no toca stock y no tiene ese riesgo.
-  if(cantidad>0&&fecha&&fechaVencYaPaso(fecha)&&!await dlgConfirm(msgFechaYaPaso(fecha))){const cf=document.getElementById('rc-fecha-dd');if(cf){cf.focus();cf.scrollIntoView({block:'center',behavior:'smooth'});}return;}
   // Cantidad fuera de lo normal (p. ej. un código de barras escrito como cantidad): se confirma aparte antes de sumar.
   if(cantidad>0&&rcCantidadSospechosa(it,cantidad)&&!await dlgConfirm(rcMsgCantidadAlta(it,cantidad,'Vas a SUMAR')))return;
   if(cantidad>0&&!await dlgConfirm('¿Confirmar '+'recepción'+((document.getElementById('rc-bonif')||{}).checked?' BONIFICADA (gratis)':'')+' en '+LOCAL_NOMBRE+' de '+fmt1(cantidad)+' '+(it.peso?'kg':'u')+' de "'+it.nombre+'"?'+(danadas>0?'\n\n⚠️ '+fmt1(danadas)+' llegaron dañadas: se reciben y pasan a Pendientes para cambio.':'')+'\n\nEl stock quedará en '+fmt1(Math.max(0,Number(it.stock)||0)+cantidad-danadas)+'.'))return;
