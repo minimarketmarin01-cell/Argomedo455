@@ -3699,10 +3699,72 @@ async function calcularLote(env, lote, productoRow, ventaRow, tablaVidaUtil, sal
   return { estado, prioridad, accion, precioRecomendado, costoUsado, costoOrigen, diasRestantes };
 }
 
+// ---- Lotes "más antiguo primero" (FIFO) ----
+// Lo vendido sale primero del lote más antiguo. Con el stock real del producto se reparte desde el lote más NUEVO hacia
+// atrás: cada lote conserva como máximo lo que queda; un lote al que ya no le queda nada se vendió completo y se cierra
+// ('Revisado', motivo 'vendido'), y uno al que le queda una parte pasa a mostrar solo esas unidades. Así un lote vencido
+// desaparece cuando llegó uno nuevo y el stock ya no alcanza para unidades viejas, y los avisos muestran cantidades reales.
+// Entran todos los lotes abiertos (también los "Sin fecha", que son recepciones reales). No entran: los cerrados, los
+// "Retirado" (ya salieron del stock) ni los que tienen un descuento activo (siguen su propio flujo). Solo productos con
+// control de stock y stock > 0 (sin stock los cierra autoResolverSiSinStock).
+async function aplicarFifoLotes(env, skus) {
+  const filtro = Array.isArray(skus) && skus.length ? [...new Set(skus.map(String))] : null;
+  const base = "SELECT id, sku, cantidad FROM vencimientos WHERE estado NOT IN ('Revisado','Retirado','Cambiado','Descuento recibido','Desechado') " +
+    "AND COALESCE(descuento_activo, 0) = 0 AND sku IS NOT NULL";
+  let lotes = [];
+  if (filtro) {
+    for (let i = 0; i < filtro.length; i += 90) {
+      const parte = filtro.slice(i, i + 90);
+      const { results } = await env.DB.prepare(base + " AND sku IN (" + parte.map(() => "?").join(",") + ")").bind(...parte).all();
+      lotes.push(...(results || []));
+    }
+  } else {
+    const { results } = await env.DB.prepare(base).all();
+    lotes = results || [];
+  }
+  if (!lotes.length) return { cerrados: 0, ajustados: 0 };
+  const porSku = {};
+  lotes.forEach(l => { (porSku[l.sku] = porSku[l.sku] || []).push(l); });
+  const skusL = Object.keys(porSku);
+  const prod = {};
+  for (let i = 0; i < skusL.length; i += 90) {
+    const parte = skusL.slice(i, i + 90);
+    const { results } = await env.DB.prepare("SELECT sku, stock, track_stock FROM productos WHERE sku IN (" + parte.map(() => "?").join(",") + ")").bind(...parte).all();
+    (results || []).forEach(p => { prod[p.sku] = p; });
+  }
+  const ahora = fechaHoraDDMMAAAA();
+  const stmts = [];
+  let cerrados = 0, ajustados = 0;
+  for (const sku of skusL) {
+    const p = prod[sku];
+    if (!p || !Number(p.track_stock) || p.stock == null) continue;
+    let resto = Number(p.stock);
+    if (!(resto > 0)) continue;
+    const ls = porSku[sku].slice().sort((a, b) => Number(b.id) - Number(a.id));   // más nuevo primero
+    for (const l of ls) {
+      const cant = Number(l.cantidad) || 0;
+      if (cant <= 0) continue;
+      const queda = Math.max(0, Math.min(cant, resto));
+      resto = Math.round((resto - queda) * 1000) / 1000;
+      if (queda <= 0) {
+        stmts.push(env.DB.prepare("UPDATE vencimientos SET estado='Revisado', motivo_cierre='vendido', accion=?, fecha_revision=?, revisado_por='sistema' WHERE id=?")
+          .bind("Vendido — este lote ya se vendió (sale primero el más antiguo)", ahora, l.id));
+        cerrados++;
+      } else if (queda < cant) {
+        stmts.push(env.DB.prepare("UPDATE vencimientos SET cantidad=? WHERE id=?").bind(queda, l.id));
+        ajustados++;
+      }
+    }
+  }
+  if (stmts.length) await batchRun(env, stmts, 100);
+  return { cerrados, ajustados };
+}
+
 // Recalcula estado/prioridad/acción/precio de TODOS los lotes activos (con fecha,
 // sin revisar todavía y sin un descuento ya activo) — se invoca a pedido
 // (?action=recalcular_vencimientos) y conviene sumarla al cron diario que ya existe.
 async function recalcularVencimientosD1(env) {
+  try { await aplicarFifoLotes(env); } catch (e) { await logMsg(env, "⚠️ FIFO de lotes falló: " + e.message); }
   const { results: rows } = await env.DB.prepare(
     "SELECT * FROM vencimientos WHERE estado NOT IN ('Revisado','Retirado','Cambiado','Descuento recibido','Desechado') " +
     "AND fecha_vencimiento IS NOT NULL AND fecha_vencimiento != '' AND sku IS NOT NULL " +
@@ -3775,11 +3837,17 @@ async function autoResolverSiSinStock(env, filaId, productoRow, estadoActual) {
 }
 
 async function listaVencimientos(env, { estado, sku } = {}) {
+  // Lista activa: antes de leer, se ajustan los lotes con la regla "más antiguo primero" (cierra lo ya vendido).
+  if (!estado) { try { await aplicarFifoLotes(env, sku ? [sku] : null); } catch (e) { await logMsg(env, "⚠️ FIFO de lotes falló: " + e.message); } }
   let sql = "SELECT * FROM vencimientos WHERE 1=1";
   const params = [];
   if (sku) { sql += " AND sku = ?"; params.push(sku); }
   if (estado && estado !== "todos") { sql += " AND estado = ?"; params.push(estado); }
-  else if (!estado) { sql += " AND estado NOT IN ('Cambiado','Descuento recibido','Desechado','Revisado')"; }
+  else if (!estado) {
+    sql += " AND estado NOT IN ('Cambiado','Descuento recibido','Desechado','Revisado')";
+    // Los lotes "Sin fecha" no tienen nada que avisar: no se envían a la lista (siguen guardados como historial de recepción).
+    sql += " AND (COALESCE(fecha_vencimiento, '') <> '' OR estado = 'Retirado')";
+  }
   sql += " ORDER BY (fecha_vencimiento = '') ASC, id DESC";
   let { results } = await env.DB.prepare(sql).bind(...params).all();
   if (!estado) {
@@ -6505,7 +6573,7 @@ const _servidor = {
           return json({ ok: true, lotes: lotes.map(l => ({ filaIndex: l.filaIndex, sku: l.sku, nombre: l.nombre, categoria: l.categoria,
             cantidad: l.cantidad, fechaVencimiento: l.fechaVencimiento, estado: l.estado })) });
         }
-        return json({ ok: true, lista, lotes });
+        return json({ ok: true, lotes });   // `lista` (los mismos lotes con todas las columnas) no la usa la app: duplicaba el tamaño
       }
 
       // GET /?action=recalcular_vencimientos → recalcula estado/prioridad/acción/precio
