@@ -67,6 +67,29 @@ export async function reapuntarWebhooksLoyverse(tokenLoyverse, hostViejo, urlNue
   return out;
 }
 
+// Reactiva los webhooks de Loyverse que apuntan a urlBase y quedaron desactivados (Loyverse los apaga si su URL
+// falló 48 h). soloVer=true solo informa. Devuelve tipo y estado, nunca la URL completa (lleva la clave).
+export async function reactivarWebhooksLoyverse(tokenLoyverse, urlBase, soloVer) {
+  if (!tokenLoyverse) throw new Error("Falta el token de Loyverse en el Vault");
+  const h = { Authorization: "Bearer " + tokenLoyverse, "Content-Type": "application/json" };
+  const r = await fetch("https://api.loyverse.com/v1.0/webhooks", { headers: h });
+  if (!r.ok) throw new Error("Loyverse HTTP " + r.status);
+  const lista = (await r.json()).webhooks || [];
+  const base = urlBase.replace(/\/$/, "");
+  const out = [];
+  for (const w of lista) {
+    const propio = String(w.url || "").startsWith(base);
+    const item = { id: w.id, type: w.type, estado: w.status, propio };
+    if (propio && w.status !== "ENABLED" && !soloVer) {
+      const p = await fetch("https://api.loyverse.com/v1.0/webhooks", { method: "POST", headers: h,
+        body: JSON.stringify({ id: w.id, url: w.url, type: w.type, status: "ENABLED" }) });
+      item.reactivado = p.ok; item.http = p.status;
+    }
+    out.push(item);
+  }
+  return out;
+}
+
 export function servir({ worker, nombre, prefijoSecretos, armarEnv, tareasAdmin }) {
   let envListo = null;
   async function obtenerEnv() {
