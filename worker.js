@@ -6565,7 +6565,7 @@ const _servidor = {
           filaIndex: r.id, sku: r.sku, nombre: r.producto, categoria: r.categoria, unidad: r.unidad,
           lote: r.lote, cantidad: r.cantidad, fechaVencimiento: r.fecha_vencimiento, estado: r.estado,
           prioridad: r.prioridad, accion: r.accion, precioRecomendado: r.precio_recomendado || null,
-          costoUsado: r.costo_usado || null, costoOrigen: r.costo_origen
+          costoUsado: r.costo_usado || null, costoOrigen: r.costo_origen, fechaRetiro: r.fecha_retiro || null
         }));
         // ?compacto=1: para el aviso de vencidos la app solo necesita unos pocos campos; sin `lista` (los mismos lotes con
         // todas las columnas, que duplicaba el tamaño). Ver cargarVencidosPendientes.
