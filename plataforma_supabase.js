@@ -90,6 +90,28 @@ export async function reactivarWebhooksLoyverse(tokenLoyverse, urlBase, soloVer)
   return out;
 }
 
+// Borra y vuelve a crear (misma URL y tipo) los webhooks de Loyverse que apuntan a urlBase y están desactivados.
+// Sirve cuando Loyverse los vuelve a apagar al reactivarlos: quedan como webhooks nuevos. Nunca devuelve la URL (lleva la clave).
+export async function recrearWebhooksLoyverse(tokenLoyverse, urlBase, todos) {
+  if (!tokenLoyverse) throw new Error("Falta el token de Loyverse en el Vault");
+  const h = { Authorization: "Bearer " + tokenLoyverse, "Content-Type": "application/json" };
+  const r = await fetch("https://api.loyverse.com/v1.0/webhooks", { headers: h });
+  if (!r.ok) throw new Error("Loyverse HTTP " + r.status);
+  const lista = (await r.json()).webhooks || [];
+  const base = urlBase.replace(/\/$/, "");
+  const out = [];
+  for (const w of lista) {
+    const propio = String(w.url || "").startsWith(base);
+    if (!propio || (!todos && w.status === "ENABLED")) { out.push({ type: w.type, estado: w.status, tocado: false }); continue; }
+    const del = await fetch("https://api.loyverse.com/v1.0/webhooks/" + w.id, { method: "DELETE", headers: h });
+    const cre = await fetch("https://api.loyverse.com/v1.0/webhooks", { method: "POST", headers: h,
+      body: JSON.stringify({ url: w.url, type: w.type, status: "ENABLED" }) });
+    let nuevo = null; try { nuevo = await cre.json(); } catch (_) {}
+    out.push({ type: w.type, estadoAntes: w.status, borrado: del.status, creado: cre.status, estadoNuevo: nuevo && nuevo.status });
+  }
+  return out;
+}
+
 export function servir({ worker, nombre, prefijoSecretos, armarEnv, tareasAdmin }) {
   let envListo = null;
   async function obtenerEnv() {
