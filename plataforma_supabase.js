@@ -126,6 +126,24 @@ export function servir({ worker, nombre, prefijoSecretos, armarEnv, tareasAdmin 
   Deno.serve(async (req) => {
     const u = new URL(req.url);
     u.pathname = u.pathname.replace(new RegExp("^(/functions/v1)?/" + nombre + "(?=/|$)"), "") || "/";
+    // Webhooks de Loyverse: se responde "OK" AL INSTANTE y el aviso se procesa después. Loyverse corta si la respuesta
+    // tarda (arranque en frío + proceso completo llegaban a 20-40 s), lo cuenta como caído y, tras 48 h, desactiva el
+    // webhook. La validación de la clave y todo el proceso siguen igual, solo que en segundo plano.
+    if (req.method === "POST" && u.pathname.startsWith("/webhook/")) {
+      const cuerpo = await req.text();
+      const encabezados = new Headers(req.headers);
+      const urlInterna = u.toString();
+      const tarea = (async () => {
+        const envW = await obtenerEnv();
+        const pend = [];
+        const ctxW = { waitUntil(p) { pend.push(Promise.resolve(p).catch(e => console.error("waitUntil:", e && e.message))); }, passThroughOnException() {} };
+        const res = await worker.fetch(new Request(urlInterna, { method: "POST", headers: encabezados, body: cuerpo }), envW, ctxW);
+        await Promise.allSettled(pend);
+        if (!res.ok) console.error("webhook procesado con estado " + res.status);
+      })().catch(e => console.error("webhook en segundo plano:", e && e.message));
+      try { EdgeRuntime.waitUntil(tarea); } catch (_) { await tarea; }
+      return Response.json({ ok: true, recibido: true });
+    }
     let env;
     try { env = await obtenerEnv(); }
     catch (e) { return new Response(JSON.stringify({ ok: false, error: "Arranque: " + e.message }), { status: 500, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } }); }
