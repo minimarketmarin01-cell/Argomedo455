@@ -148,9 +148,13 @@ export async function embellecerFotoConIA(env, { imagenB64, mediaType }) {
   try {
     r = await fetch(base + "/embellecer?prompt=" + encodeURIComponent(PROMPT_EMBELLECER), {
       method: "POST", headers: { "x-clave": env.QUITAFONDOS_CLAVE, "x-tipo": mediaType || "image/png", "content-type": "application/octet-stream" },
-      body: bytes, signal: AbortSignal.timeout(90000)
+      body: bytes, signal: AbortSignal.timeout(45000)
     });
-  } catch (e) { throw new Error("No se pudo conectar con la IA de Cloudflare: " + String((e && e.message) || e).slice(0, 100)); }
+  } catch (e) {
+    // 45 s sin respuesta: el servicio generativo de Cloudflare está saturado; se avisa en vez de dejar esperando al usuario.
+    if (e && (e.name === "TimeoutError" || /timed out|abort/i.test(String(e.message)))) throw new Error("La IA de Cloudflare está lenta o saturada ahora. Prueba de nuevo en unos minutos o usa la versión normal.");
+    throw new Error("No se pudo conectar con la IA de Cloudflare: " + String((e && e.message) || e).slice(0, 100));
+  }
   if (r.status === 422) throw new Error("El filtro de seguridad de Cloudflare bloqueó esta foto. Usa la versión normal o prueba con otra toma.");
   if (!r.ok) throw new Error("La IA de Cloudflare respondió " + r.status + ": " + (await r.text().catch(() => "")).slice(0, 150));
   const buf = new Uint8Array(await r.arrayBuffer());
