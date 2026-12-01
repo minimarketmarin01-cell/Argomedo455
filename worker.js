@@ -2214,7 +2214,10 @@ async function accionFiadosCobrar(env, payload) {
     restante -= aplicado;
   });
   deudaTotal = Math.round(deudaTotal * 100) / 100;
-  if (monto > deudaTotal) {
+  // Los productos por peso dejan deudas con decimales ($12.490,5) y la pantalla cobra en pesos
+  // enteros ($12.491): una diferencia menor a $1 se acepta como pago total (cada fiado se cierra
+  // por su saldo exacto, las aplicaciones de arriba ya quedan así).
+  if (monto > deudaTotal && monto - deudaTotal >= 1) {
     throw new Error("El monto ($" + monto + ") supera la deuda total del cliente ($" + deudaTotal + ")");
   }
 
@@ -2270,7 +2273,7 @@ async function accionFiadosCobrar(env, payload) {
   await env.DB.batch(escrituras);
   await logMsg(env, "💰 Abono fiado cobrado: cliente " + clienteId + " · $" + monto + " (" + metodoPago + ") · receipt " + receiptAbono);
 
-  return { ok: true, saldoRestante: Math.round((deudaTotal - monto) * 100) / 100, fiadosCubiertos, receiptAbono };
+  return { ok: true, saldoRestante: Math.max(0, Math.round((deudaTotal - monto) * 100) / 100), fiadosCubiertos, receiptAbono };
 }
 
 // Deshace un cobro completo por error del cajero (mismo criterio que accionFiadosEliminarLinea
