@@ -3273,6 +3273,7 @@ html:not(.vista-filas) .tbl-scroll{overflow-x:hidden}
                 <div class="cat" id="rc-costo-actual" style="margin-top:2px">Costo actual: —</div>
                 <div class="cat" id="rc-precio-actual" style="margin-top:2px">Precio actual: —</div>
                 <div class="cat" id="rc-margen-actual" style="margin-top:2px">Margen actual: —</div>
+                <button type="button" id="rc-ficha-btn" title="Abre la Ficha del producto (propiedades, copiar al otro local). Al cerrarla vuelves aquí" style="width:100%;margin:8px 0 0;padding:8px 10px;border-radius:2px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-weight:700;font-size:12px;cursor:pointer">Ficha del producto</button>
               </div>
               <div id="rc-results"></div>
               <button id="rc-activar-inv" class="hidden" type="button" style="width:100%;margin:8px 0 0;padding:8px 10px;border-radius:2px;border:1.5px solid var(--azul);background:var(--azul-bg);color:var(--azul);font-weight:700;font-size:12px;cursor:pointer"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></svg> Activar inventario</button>
@@ -3486,7 +3487,7 @@ html:not(.vista-filas) .tbl-scroll{overflow-x:hidden}
   <button class="bn-item" id="bn-inicio"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></span>Inicio</button>
   <button class="bn-item active" id="bn-pedidos"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zM1 2v2h2l3.6 7.59-1.35 2.45c-.16.28-.25.61-.25.96 0 1.1.9 2 2 2h12v-2H7.42c-.14 0-.25-.11-.25-.25l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1.003 1.003 0 0020 4H5.21l-.94-2H1zm16 16c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2z"/></svg></span>Pedidos<span class="bn-badge" id="bn-pedidos-badge"></span></button>
   <button class="bn-item" id="bn-recepcion"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 8h-3V4H3c-1.1 0-2 .9-2 2v11h2c0 1.66 1.34 3 3 3s3-1.34 3-3h6c0 1.66 1.34 3 3 3s3-1.34 3-3h2v-5l-3-4zM6 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm13.5-9l1.96 2.5H17V9.5h2.5zm-1.5 9c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z"/></svg></span>Recepción<span class="bn-badge" id="bn-recepcion-badge"></span></button>
-  <button class="bn-item" id="bn-vencimientos"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/></svg></span>Vencimientos<span class="bn-badge" id="bn-vencimientos-badge"></span></button>
+  <button class="bn-item" id="bn-merma"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></span>Merma</button>
   <button class="bn-item" id="bn-mas"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm12 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm-6 0c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"/></svg></span>Más<span class="bn-dot" id="bn-mas-dot"></span></button>
 </nav>
 
@@ -3528,6 +3529,7 @@ html:not(.vista-filas) .tbl-scroll{overflow-x:hidden}
         <div class="mas-grp-head" id="mas-grp-inv-head"><span class="mas-grp-t"><span class="ic"><svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1 0-2 .9-2 2v3.01c0 .72.43 1.34 1 1.69V20c0 1.1 1.1 2 2 2h14c.9 0 2-.9 2-2V8.7c.57-.35 1-.97 1-1.69V4c0-1.1-1-2-2-2zm-5 12H9v-2h6v2zm5-7H4V4l16-.02V7z"/></svg></span> Inventario y stock</span><svg class="accordion-chev" viewBox="0 0 24 24" fill="currentColor"><path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"/></svg></div>
         <div class="mas-grp-body accordion-body collapsed" id="mas-grp-inv-body">
           <div class="mas-quick">
+            <button id="mas-q-venc"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M17 12h-5v5h5v-5zM16 1v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2h-1V1h-2zm3 18H5V8h14v11z"/></svg><br>Vencimientos<span class="mas-badge" id="venc-badge"></span></button>
             <button id="mas-q-merma"><svg width="16" height="16" viewBox="0 0 24 24" style="vertical-align:-3px" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg><br>Merma</button>
             <button id="mas-q-sincosto"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2 2-2 3.5"/><circle cx="12" cy="16.8" r="0.2" fill="currentColor" stroke-width="0"/></svg><br>Sin costo</button>
             <button id="mas-q-sinmov"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="10" y1="9" x2="10" y2="15"/><line x1="14" y1="9" x2="14" y2="15"/></svg><br>Sin movimiento</button>
@@ -3541,8 +3543,8 @@ html:not(.vista-filas) .tbl-scroll{overflow-x:hidden}
         <div class="mas-grp-head" id="mas-grp-prod-head"><span class="mas-grp-t"><span class="ic"><svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58.55 0 1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41 0-.55-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"/></svg></span> Productos y categorías</span><svg class="accordion-chev" viewBox="0 0 24 24" fill="currentColor"><path d="M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z"/></svg></div>
         <div class="mas-grp-body accordion-body collapsed" id="mas-grp-prod-body">
           <div class="mas-quick">
-            <button id="mas-q-crear"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg><br>Crear producto</button>
             <button id="mas-q-editar"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg><br>Editar productos</button>
+            <button id="mas-q-crear"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11h-4v4h-2v-4H7v-2h4V7h2v4h4v2z"/></svg><br>Crear producto</button>
             <button id="mas-q-precios"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58s1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41s-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"/></svg><br>Lista de precios</button>
             <button id="mas-q-categorias"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg><br>Mapeo de categorías</button>
             <button id="mas-q-abc"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg><br>Clasificación ABC</button>
@@ -5180,9 +5182,10 @@ async function renderInicio2(){
   // con algo pendiente de recepcionar), Vencimientos (por vencer+vencidos). ----
   actualizarBadgeBn('bn-pedidos-badge',urg+ped);
   actualizarBadgeBn('bn-recepcion-badge',recepHoyNum);
-  // bn-vencimientos-badge: d15 ya incluye los vencidos (mismo criterio que _vcDiasFiltro, ver
-  // in2CalcVenc), así que sumar 'vencidos' aparte duplicaría el conteo — no hace falta.
-  actualizarBadgeBn('bn-vencimientos-badge',vencCounts.d15);
+  // Vencimientos ya no está en la barra: su número vive en el botón Vencimientos de Más (venc-badge).
+  // d15 ya incluye los vencidos (mismo criterio que _vcDiasFiltro, ver in2CalcVenc).
+  const vb=document.getElementById('venc-badge');
+  if(vb){vb.textContent=vencCounts.d15>99?'99+':String(vencCounts.d15);vb.classList.toggle('on',vencCounts.d15>0);}
 }
 let _in2NotifDesglose=null;
 document.getElementById('in2-notif-btn').onclick=async()=>{
@@ -5909,7 +5912,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-11-28.4';
+const APP_VERSION='2026-12-07.1';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -6831,6 +6834,12 @@ function cerrarModal(id){
   // el popstate real, que ya sabe reabrir gp-ov en Nivel 2 al llegar a {marin:'gpNivel',
   // nivel:2} — así que acá NO se duplica esa lógica, solo se dispara el mismo camino que ya
   // usa el botón Atrás real.
+  if(id==='fp-ov'&&typeof _fpVolverA!=='undefined'&&_fpVolverA==='rc'){
+    _fpVolverA=null;
+    abrirModal('rc-ov'); // el producto elegido sigue en pantalla (solo se ocultó)
+    try{rcVolverDeFicha();}catch(e){}
+    return;
+  }
   if(id==='fp-ov'&&typeof _fpVolverA!=='undefined'&&_fpVolverA==='ll'){
     _fpVolverA=null;
     _llUltClasif=0;
@@ -6873,11 +6882,11 @@ function _overlaySuperior(){
   return vis.sort((a,b)=>(parseInt(getComputedStyle(b).zIndex,10)||0)-(parseInt(getComputedStyle(a).zIndex,10)||0))[0];
 }
 // Barra inferior: solo una pestaña activa a la vez, reflejando la ventana abierta.
-// rc-ov (Recepción) y vc-ov (Vencimientos) tienen su propio botón directo en la barra;
-// TODO lo demás (Merma, Sin movimiento, Reconteo, Historial, Llegadas, Sin costo,
+// rc-ov (Recepción) y mm-ov (Merma) tienen su propio botón directo en la barra;
+// TODO lo demás (Vencimientos, Sin movimiento, Reconteo, Historial, Llegadas, Sin costo,
 // Crear producto, etc.) se abre desde el menú "Más", así que por defecto caen ahí.
 function _sincronizarNav(){
-  const directos={'rc-ov':'bn-recepcion','vc-ov':'bn-vencimientos'};
+  const directos={'rc-ov':'bn-recepcion','mm-ov':'bn-merma'};
   const ov=_overlaySuperior();
   let activeId='bn-pedidos';
   if(ov){activeId=directos[ov.id]||(ov.id==='scan-ov'?null:'bn-mas');}
@@ -6989,7 +6998,7 @@ document.querySelector('.bottom-nav').addEventListener('click',(e)=>{
     if(btn.id==='bn-inicio'){cerrarOverlays();showScreen('inicio');}
     else if(btn.id==='bn-pedidos'){cerrarOverlays();showScreen('pedido');}
     else if(btn.id==='bn-recepcion'){cerrarOverlays();openRecibir();}
-    else if(btn.id==='bn-vencimientos'){cerrarOverlays();abrirModal('vc-ov');try{vcShowList();vcLoad();}catch(_){}}
+    else if(btn.id==='bn-merma'){cerrarOverlays();openMerma();}
     else if(btn.id==='bn-mas'){cerrarOverlays();abrirModal('mas-ov');}
   }catch(err){showToast('Ocurrió un error al abrir. Intenta de nuevo.');}
 });
@@ -15364,6 +15373,26 @@ function campoFechaMala(f,pref){
   if(+m[3]===h.getFullYear()&&+m[2]===h.getMonth()+1)return pref+'-dd';
   return pref+'-aaaa';
 }
+// Botón "Ficha del producto" en Recepción: abre la misma Ficha de la app (propiedades, copiar al otro local)
+// y al cerrarla vuelve a Recepción con el producto elegido (cerrarModal, caso _fpVolverA==='rc').
+let _rcFichaRef=null,_rcFichaSnap='';
+const _rcFichaSnapDe=it=>it?[it.nombre,it.coste,it.precio,it.prov,it.barcode].join('|'):'';
+document.getElementById('rc-ficha-btn').onclick=()=>{
+  const it=rcState.item;if(!it)return;
+  _rcFichaRef=it.ref;_rcFichaSnap=_rcFichaSnapDe(it);
+  _fpVolverA='rc';
+  fpAbrir(it.ref);
+};
+function rcVolverDeFicha(){
+  const ref=_rcFichaRef;_rcFichaRef=null;
+  if(!ref)return;
+  const it=(DB.items||[]).find(i=>i.ref===ref);
+  if(!it){rcReset();return;} // se eliminó en la Ficha
+  if(_rcFichaSnapDe(it)===_rcFichaSnap)return; // sin cambios: la pantalla queda igual
+  const cant=(document.getElementById('rc-cantidad')||{}).value;
+  rcPick(ref);
+  if(cant){const c=document.getElementById('rc-cantidad');c.value=cant;c.dispatchEvent(new Event('input',{bubbles:true}));}
+}
 function rcPick(ref){
   const it=(DB.items||[]).find(i=>i.ref===ref);
   if(!it)return;
@@ -16700,6 +16729,7 @@ async function rzGuardarStock(sku,rid){
     btn.disabled=false;btn.textContent='Guardar stock';
   }
 }
+document.getElementById('mas-q-venc').onclick=()=>{document.getElementById('mas-ov').classList.add('hidden');_masOrigen={ov:'vc-ov',grp:'inv'};abrirModal('vc-ov');try{vcShowList();vcLoad();}catch(_){}};
 document.getElementById('mas-q-riesgo').onclick=()=>{document.getElementById('mas-ov').classList.add('hidden');_masOrigen={ov:'rz-ov',grp:'inv'};rzAbrir();};
 document.getElementById('rz-cerrar').onclick=()=>cerrarModal('rz-ov');
 
