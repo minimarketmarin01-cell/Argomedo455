@@ -13,6 +13,7 @@ App web (PWA) del minimarket Los Cumpas: misma base que la app de Marín 376, co
 ## Reglas de trabajo
 - Responder en español y corto. El dueño trabaja solo desde el celular.
 - Todo cambio va en la rama de trabajo → PR → fusión squash a main.
+- Antes de abrir cada PR: `git fetch origin main` y fusionar o rebasar `origin/main` en la rama de trabajo; revisar con `git diff origin/main --stat` que solo salgan los archivos propios. Nunca fusionar un PR desde una rama desactualizada: puede borrar cambios recientes de otras sesiones (pasó el 30-nov en Pedidos-Mar-n-).
 - Proponer el flujo antes de una función grande. Preguntar antes de cambiar precios de venta.
 - Nunca pedir ni escribir claves o tokens en el chat ni en el código; los secretos viven en el Vault de Supabase o en los ajustes del entorno.
 - No poner nombres de modelos de IA en commits, PR ni código.
