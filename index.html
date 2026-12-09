@@ -5912,7 +5912,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-07.1';
+const APP_VERSION='2026-12-09.1';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -14951,6 +14951,9 @@ let rcModoPantalla='recibir';
 // sobrevive a un F5 o a que el navegador mate la pestaña en segundo plano, sin perder lo
 // que ya se había escrito (producto elegido, cantidad, costo, precio, IVA, margen, fecha).
 const RC_DRAFT_LS_KEY='cumpas_recepcion_draft';
+// Pasado este tiempo sin tocar nada en Recepción, el producto elegido se descarta solo (y el borrador
+// guardado también), para que la pantalla quede lista para otro producto y no reviva uno de hace horas.
+const RC_INACT_MS=20*60*1000;
 let _rcDraftT=null;
 function rcTieneDatos(){
   return !!(rcState.item||document.getElementById('rc-cantidad').value||document.getElementById('rc-costo').value||
@@ -14964,6 +14967,7 @@ function rcGuardarBorrador(){
     try{
       if(!rcTieneDatos()){localStorage.removeItem(RC_DRAFT_LS_KEY);return;}
       localStorage.setItem(RC_DRAFT_LS_KEY,JSON.stringify({
+        ts:Date.now(),
         ref:rcState.item?rcState.item.ref:null,
         cantidad:document.getElementById('rc-cantidad').value,
         costo:document.getElementById('rc-costo').value,
@@ -14990,7 +14994,13 @@ function rcIlaRecordar(ref,ila,ila10,ivaModo){
 }
 function rcLimpiarBorrador(){clearTimeout(_rcDraftT);try{localStorage.removeItem(RC_DRAFT_LS_KEY);}catch(e){}}
 function rcCargarBorrador(){
-  try{const raw=localStorage.getItem(RC_DRAFT_LS_KEY);return raw?JSON.parse(raw):null;}catch(e){return null;}
+  try{
+    const raw=localStorage.getItem(RC_DRAFT_LS_KEY);
+    const d=raw?JSON.parse(raw):null;
+    // Borrador vencido (o de una versión sin fecha): se borra en vez de revivir un producto viejo.
+    if(d&&(!d.ts||Date.now()-d.ts>RC_INACT_MS)){rcLimpiarBorrador();return null;}
+    return d;
+  }catch(e){return null;}
 }
 // Aplica un borrador guardado sobre el formulario ya reseteado — reconstruye el producto
 // elegido (rcPick busca por ref en DB.items, igual que al escribir en el buscador), y luego
@@ -15394,6 +15404,7 @@ function rcVolverDeFicha(){
   if(cant){const c=document.getElementById('rc-cantidad');c.value=cant;c.dispatchEvent(new Event('input',{bubbles:true}));}
 }
 function rcPick(ref){
+  _rcUltimaAct=Date.now();
   const it=(DB.items||[]).find(i=>i.ref===ref);
   if(!it)return;
   rcState.item=it;
@@ -15653,6 +15664,7 @@ document.getElementById('rc-ajustar-guardar').onclick=rcAjustarGuardar;
 // Abre Recepción reciclando un borrador si existe (F5, cambiar de app, o volver por el botón
 // atrás); si no hay nada guardado, se comporta exactamente igual que antes (formulario limpio).
 function openRecibir(){
+  _rcUltimaAct=Date.now();
   try{rcReset();}catch(e){}
   try{renderRecepcionarHoy('rc-pend');}catch(e){}
   try{rcPendPlegar(true);}catch(e){}
@@ -15702,6 +15714,33 @@ async function rcDescartar(){
 
 document.getElementById('btn-recibir').onclick=openRecibir;
 document.getElementById('rc-descartar').onclick=rcDescartar;
+// ---- Recepción: descarte automático por inactividad (RC_INACT_MS = 20 min) ----
+// Cuenta como actividad cualquier toque/tecla/cambio mientras Recepción está abierta (aplicar costo,
+// precio o nombre incluidos). Si pasan 20 min sin actividad y hay un producto o datos cargados, se
+// limpia todo y se borra el borrador, sin preguntar. Date.now() y no un temporizador solo: al volver
+// de segundo plano (celular bloqueado) el aviso corre apenas la app vuelve a estar visible.
+let _rcUltimaAct=Date.now();
+function rcMarcarActividad(){
+  const ov=document.getElementById('rc-ov');
+  if(ov&&!ov.classList.contains('hidden'))_rcUltimaAct=Date.now();
+}
+['pointerdown','touchstart','keydown','input','change'].forEach(ev=>document.addEventListener(ev,rcMarcarActividad,true));
+function rcRevisarInactividad(){
+  if(rcGuardando)return;
+  if(Date.now()-_rcUltimaAct<RC_INACT_MS)return;
+  _rcUltimaAct=Date.now();
+  let hayAlgo=false;
+  try{hayAlgo=rcTieneDatos();}catch(e){}
+  if(!hayAlgo){rcLimpiarBorrador();return;}
+  try{rcReset();}catch(e){}
+  rcLimpiarBorrador();
+  try{rcPendPlegar(true);}catch(e){}
+  const ov=document.getElementById('rc-ov');
+  if(ov&&!ov.classList.contains('hidden'))showToast('Recepción descartada por inactividad (20 min). Lista para otro producto.');
+}
+setInterval(rcRevisarInactividad,30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)rcRevisarInactividad();});
+window.addEventListener('pageshow',rcRevisarInactividad);
 // ===================== Recepción: "Guardar" siempre visible sobre el teclado =====================
 // #rc-ov es position:fixed;inset:0 con altura 100% del layout viewport; el footer #rc-footer
 // (Guardar/Cancelar) queda pegado a su fondo por flexbox — eso YA lo mantiene visible y respeta
