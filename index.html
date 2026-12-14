@@ -4397,10 +4397,10 @@ function tag(nm,prov){const n=(nm||'').toLowerCase();
   if(prov==='COCA COLA'){
     const soda=/coca|sprite|fanta|inca/.test(n);
     if(soda){
-      if(ret&&s125)return F(9,'caja',/coca cola/.test(n)?'cc_vidrio':null);
+      if(ret&&s125)return F(9,'caja',/\bcoca\b/.test(n)?'cc_vidrio':null);
       if(ret&&s2)return F(8,'caja');
       if(ret&&s3)return F(6,'caja');
-      if(s15)return F(6,'display',/coca cola/.test(n)?'cc_15':null);
+      if(s15)return F(6,'display',/\bcoca\b/.test(n)?'cc_15':null);
       if(s2||s25||s3)return F(6,'display');
       if(lata||v473||v591)return F(6,'display');
       if(v250||v220)return F(12,'display');
@@ -5912,7 +5912,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-14.1';
+const APP_VERSION='2026-12-14.2';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
