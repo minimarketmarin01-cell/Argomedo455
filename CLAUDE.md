@@ -1,5 +1,7 @@
 # Los Cumpas (Argomedo 455)
 
+Razón social: Minimarket AZH SpA · RUT 77.091.283-0 (Marín es otra empresa: no copiar sus datos).
+
 App web (PWA) del minimarket Los Cumpas: misma base que la app de Marín 376, con diferencias propias (proveedor principal y sector en Recepción, "También pedir a", etc.).
 
 ## Publicación y servidor
