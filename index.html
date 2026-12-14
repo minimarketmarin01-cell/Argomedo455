@@ -4382,7 +4382,7 @@ function sopMin(n){
 function tag(nm,prov){const n=(nm||'').toLowerCase();
   function F(fmt,word,scale,role,min){return {fmt:fmt,scale:scale||null,role:role||null,word:word||'u',min:(min||fmt)};}
   if(prov==='SOPROLE')return F(1,'u',null,null,sopMin(n));
-  const ret=/retorn/.test(n);
+  const ret=/retorn|\bret\b/.test(n);
   const s125=/1[.,]25|1¼|1 ?1\/4/.test(n);
   const s15=/1[.,]5(?!\d)/.test(n);
   const s16=/1[.,]6|1[.,]?600|1600/.test(n);
@@ -4391,7 +4391,7 @@ function tag(nm,prov){const n=(nm||'').toLowerCase();
   const s3=(/\b3\s?l/.test(n)||/3000\s?ml/.test(n))&&!/6[.,]?5/.test(n);
   const s65=/6[.,]?5\s?l/.test(n);
   const v600=/600\s?ml/.test(n), v500=/500\s?ml/.test(n);
-  const v473=/473/.test(n), lata=/\b350\s?ml/.test(n)||/lata/.test(n), v310=/310/.test(n), v591=/591/.test(n);
+  const v473=/473/.test(n), lata=/\b350\s?ml/.test(n)||/lata/.test(n), v310=/310/.test(n), v591=/591|0[.,]59\s?l/.test(n);
   const v300=/\b300\s?ml/.test(n), v250=/\b250\s?ml|250 ml/.test(n), v220=/220/.test(n), v200=/\b200\s?ml/.test(n);
   if(/lipton/.test(n)&&(s15||s16))return F(6,'display');
   if(prov==='COCA COLA'){
@@ -4409,7 +4409,7 @@ function tag(nm,prov){const n=(nm||'').toLowerCase();
     if(/monster|reign/.test(n))return F(6,'display');
     if(/power ?ade/.test(n))return F(6,'display');
     if(/tónica|tonica|ginger ale|schwep|shwep/.test(n))return F(6,'display');
-    if(/vital|benedictino|benedicto|aquari/.test(n)){if(s65)return F(2,'display');if(v500)return F(12,'display');if(v600)return F(6,'display');return F(6,'display');}
+    if(/vital|benedictino|benedicto|aquari/.test(n)){if(s65)return F(2,'display');if(s16)return F(6,'display');if(v500)return F(12,'display');if(v600)return F(12,'display');return F(6,'display');}
     if(/kapo/.test(n))return F(24,'caja');
     if(/guallarauco/.test(n)){if(v200)return F(24,'display');if(/1l|1 l/.test(n))return F(6,'display');}
     if(/fastlyte/.test(n))return F(6,'display');
@@ -4417,10 +4417,10 @@ function tag(nm,prov){const n=(nm||'').toLowerCase();
     return F(1,'u');
   }
   if(prov==='CCU'){
-    const soda=/7up|bilz|canad|crush|kem|lim[oó]n soda|\bpap\b|pepsi|h2 ?oh/.test(n);
+    const soda=/7up|bilz|canad|crush|ginger|kem|lim[oó]n soda|\bpap\b|pepsi|h2 ?oh/.test(n);
     if(soda){
       if(ret&&s25)return F(6,'caja','ccu_ret',(/pepsi/.test(n)&&/zero/.test(n))?'pepsizero':'otros');
-      if(s125)return F(9,'caja');
+      if(s125)return ret?F(10,'caja'):F(6,'display');
       if(s15||s2||s3)return F(6,'display');
       if(lata||v473)return F(24,'bandeja');
       if(v600){if(/pepsi/.test(n)&&/zero/.test(n))return F(6,'display');if(/pepsi/.test(n))return F(12,'display');return F(6,'display');}
@@ -4434,7 +4434,7 @@ function tag(nm,prov){const n=(nm||'').toLowerCase();
     if(/nescaf|starbucks/.test(n))return F(6,'display');
     if(/vivo/.test(n))return F(12,'caja');
     if(/cachantun|manantial|nestle|pura vida|agua mas|h2 ?oh/.test(n)){
-      if(/cachantun/.test(n)&&s25)return F(5,'display');
+      if(/cachantun/.test(n)&&s25)return F(6,'display');
       if(s65)return F(1,'u');
       if(v310)return F(24,'bandeja');
       if(v600)return F(12,'display');
@@ -5912,7 +5912,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-09.1';
+const APP_VERSION='2026-12-14.1';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
