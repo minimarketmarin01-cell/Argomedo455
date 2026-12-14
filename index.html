@@ -1501,6 +1501,34 @@ html.modo-bliss .row-pedir .fila-nombre::before{content:'● ';color:var(--ambar
 .oline{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px dashed var(--line2);font-size:14px}
 .oline-prov-tag{font-weight:700;font-size:12px;letter-spacing:.02em;margin-right:5px}
 .oline .on-wrap{flex:1;min-width:0}
+/* Miniatura del producto en el carrito (la misma imagen que se ve en las listas). Sin imagen: cuadro gris para que todo quede alineado. */
+.oline-thumb{flex:0 0 44px;width:44px;height:44px;align-self:flex-start;background:var(--border-light);border-radius:var(--r-sm);overflow:hidden}
+.oline-thumb img{width:100%;height:100%;object-fit:contain;background:#fff;display:block}
+@media (min-width:700px){.oline-thumb{flex-basis:48px;width:48px;height:48px}}
+/* Celular: arriba miniatura + nombre (a lo ancho) + tacho; abajo la cantidad, así el nombre no queda apretado. */
+@media (max-width:699px){
+  .oline{row-gap:6px}
+  .oline .on-wrap{flex:1 1 calc(100% - 100px);order:1}
+  .oline .oline-thumb{order:0}
+  .oline .odel{order:2}
+  .oline .qcell{order:3;flex:1 1 170px;min-width:0;flex-direction:row;align-items:center;gap:10px}
+  .oline .qcell .qword{white-space:nowrap}
+  .oline [data-mp-cart]{order:4;margin-left:auto}
+}
+/* Panel lateral del carrito en pantallas grandes (modo carrito-fijo, BlissOS): es igual de angosto que un celular, mismo maquetado. */
+html.carrito-fijo .oline{row-gap:6px}
+html.carrito-fijo .oline .on-wrap{flex:1 1 calc(100% - 100px);order:1}
+html.carrito-fijo .oline .oline-thumb{order:0}
+html.carrito-fijo .oline .odel{order:2}
+html.carrito-fijo .oline .qcell{order:3;flex:1 1 170px;min-width:0;flex-direction:row;align-items:center;gap:10px}
+html.carrito-fijo .oline .qcell .qword{white-space:nowrap}
+html.carrito-fijo .oline [data-mp-cart]{order:4;margin-left:auto}
+/* Nombre largo del carrito: una sola línea que se desplaza en círculo (marquesina) para poder leerlo completo. */
+.oline .on.on-mq{display:block;-webkit-line-clamp:unset;white-space:nowrap;overflow:hidden;position:relative;height:1.25em}
+.on-mq-pista{position:absolute;left:0;top:0;display:inline-flex;animation:onMq var(--mq-dur,10s) linear infinite;will-change:transform}   /* fuera del flujo: el texto largo no ensancha la fila */
+.on-mq-pista>span{flex:none;padding-right:var(--mq-gap,40px)}
+@keyframes onMq{0%,18%{transform:translateX(0)}100%{transform:translateX(calc(-1 * var(--mq-w,100px)))}}
+.oline .on.on-full{display:block;-webkit-line-clamp:unset;overflow:visible}   /* sin animaciones: nombre completo en varias líneas */
 .oline .on{display:block;font-weight:700;font-size:14px;white-space:normal;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 @media (min-width:700px){.oline .on{font-size:16px}}
 .oline .oline-sub{display:block;font-size:12px;color:var(--muted);margin-top:1px}
@@ -5583,6 +5611,9 @@ let _mpCartAbierto=null;
 function mpCartGearHTML(ref){
   return mpToggleHTML(ref).replace(/onclick="[^"]*"/,'data-mp-cart="'+ref+'"');
 }
+function cartThumbHtml(it){
+  return '<span class="oline-thumb">'+(it&&it.imagen?'<img src="'+String(it.imagen).replace(/"/g,'&quot;')+'" loading="lazy" alt="" onerror="this.remove()">':'')+'</span>';
+}
 function renderOrder(){
   const lines=currentOrderVisible();
   const body=document.getElementById('order-body');
@@ -5616,6 +5647,7 @@ function renderOrder(){
     // no se duplica ni se vuelve a pedir, solo se muestra compacto junto al costo de la línea.
     const stockTxt=l.it.stock!=null?` · STK: ${l.it.stock}`:'';
     return `<div class="oline" data-ref="${l.it.ref}"${color?` style="border-left:4px solid ${color};padding-left:8px"`:''}>
+      ${cartThumbHtml(l.it)}
       <div class="on-wrap">
         <span class="on">${l.nombre}</span>
         <span class="oline-sub" title="Toca para ver el costo por unidad">${cartSubHtml(l.it,l.q,l.cost,provTag)}</span>
@@ -5635,6 +5667,7 @@ function renderOrder(){
     </div>`;
   }).join('');
   html+=soloCambio.map(c=>`<div class="oline oline-cambio-only" data-ref="${c.it.ref}">
+      ${cartThumbHtml(c.it)}
       <div class="on-wrap">
         <span class="on">${c.nombre}</span>
         <span class="oline-cambio"><svg width="13" height="13" viewBox="0 0 24 24" style="vertical-align:-2px" fill="currentColor"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg> ${palCambio(c.it.prov)}: ${fmt.format(cambiosMap[c.it.ref])} u</span>
@@ -5642,7 +5675,44 @@ function renderOrder(){
     </div>`).join('');
   body.innerHTML=html;
   cartUpdateTotals();
+  cartMarquesina();
 }
+// Marquesina del carrito: si el nombre no cabe en sus 2 líneas (se vería cortado con "…"), pasa a una sola línea que se
+// desplaza sin parar hacia la izquierda y vuelve a empezar (hace una pausa de ~2 s al inicio para leer el comienzo).
+// Los nombres que caben no se mueven. Con "reducir animaciones" activado en el celular se muestra el nombre completo.
+function cartMarquesina(){
+  const body=document.getElementById('order-body');if(!body)return;
+  const reducir=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+  // Primero se miden todos y recién después se cambian (así un cambio no altera la medida de los demás).
+  const cortados=[...body.querySelectorAll('.oline .on:not([data-mq])')].filter(el=>el.scrollHeight>el.clientHeight+1);   // los que caben quedan quietos
+  cortados.forEach(el=>{
+    const nombre=el.textContent;
+    el.dataset.mq='1';el.setAttribute('aria-label',nombre);
+    if(reducir){el.classList.add('on-full');return;}
+    el.classList.add('on-mq');
+    el.textContent='';
+    const pista=document.createElement('span');pista.className='on-mq-pista';
+    for(let i=0;i<2;i++){const sp=document.createElement('span');sp.textContent=nombre;pista.appendChild(sp);}
+    el.appendChild(pista);
+    const gap=Math.round((parseFloat(getComputedStyle(el).fontSize)||14)*3);
+    pista.style.setProperty('--mq-gap',gap+'px');
+    const w=pista.firstChild.getBoundingClientRect().width;   // ancho de un nombre + el espacio entre repeticiones
+    pista.style.setProperty('--mq-w',w+'px');
+    const mover=Math.max(4,w/35);                              // ~35 px por segundo
+    pista.style.setProperty('--mq-dur',(mover/0.82).toFixed(1)+'s');   // el 18 % inicial es la pausa
+  });
+}
+function cartMarquesinaReiniciar(){
+  const body=document.getElementById('order-body');if(!body)return;
+  body.querySelectorAll('.oline .on[data-mq]').forEach(el=>{
+    const nombre=el.getAttribute('aria-label')||'';
+    el.className='on';el.removeAttribute('data-mq');el.removeAttribute('aria-label');el.textContent=nombre;
+  });
+  cartMarquesina();
+}
+(function(){let w=window.innerWidth,t=null;window.addEventListener('resize',()=>{if(window.innerWidth===w)return;w=window.innerWidth;clearTimeout(t);t=setTimeout(cartMarquesinaReiniciar,250);});
+  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{try{cartMarquesinaReiniciar();}catch(e){}});})();
+
 // Listeners delegados del carrito: eliminar, +/- y edición directa del número, todos por
 // actualización quirúrgica (se registran una vez, nunca se duplican en cada render).
 (function(){
@@ -5912,7 +5982,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-14.3';
+const APP_VERSION='2026-12-14.4';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
