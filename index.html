@@ -4440,6 +4440,7 @@ function tag(nm,prov){const n=(nm||'').toLowerCase();
     if(/vital|benedictino|benedicto|aquari/.test(n)){if(s65)return F(2,'display');if(s16)return F(6,'display');if(v500)return F(12,'display');if(v600)return F(12,'display');return F(6,'display');}
     if(/kapo/.test(n))return F(24,'caja');
     if(/guallarauco/.test(n)){if(v200)return F(24,'display');if(/1l|1 l/.test(n))return F(6,'display');}
+    if(/del valle/.test(n)&&(s15||/1[.,]7/.test(n)))return F(6,'display');   // Del Valle 1.5L y 1.7/1.75L: display de 6
     if(/fastlyte/.test(n))return F(6,'display');
     if(/limonada kion/.test(n))return F(6,'display');
     return F(1,'u');
@@ -5982,7 +5983,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-14.5';
+const APP_VERSION='2026-12-14.6';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
