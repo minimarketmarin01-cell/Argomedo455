@@ -3914,6 +3914,7 @@ html:not(.vista-filas) .tbl-scroll{overflow-x:hidden}
       <div id="rk-avance">
         <div style="display:flex;justify-content:space-between;align-items:baseline;font-size:12px;font-weight:700;margin-bottom:3px"><span id="rk-avance-txt">Contados: 0 de 0</span><span id="rk-avance-pct" style="color:var(--verde)">0%</span></div>
         <div style="height:4px;border-radius:2px;background:var(--line);overflow:hidden"><div id="rk-avance-barra" style="height:100%;width:0;background:var(--verde);border-radius:2px;transition:width .3s ease"></div></div>
+        <div id="rk-sync" onclick="_rkTraerContadosServidor(true)" style="font-size:11px;font-weight:500;color:#757575;margin-top:3px;cursor:pointer">☁️ Conectando con el servidor…</div>
       </div>
       <div class="prov-combo" id="rk-combo">
         <span class="prov-icon"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M21.41 11.58l-9-9C12.05 2.22 11.55 2 11 2H4c-1.1 0-2 .9-2 2v7c0 .55.22 1.05.59 1.42l9 9c.36.36.86.58 1.41.58s1.05-.22 1.41-.59l7-7c.37-.36.59-.86.59-1.41s-.23-1.06-.59-1.42zM5.5 7C4.67 7 4 6.33 4 5.5S4.67 4 5.5 4 7 4.67 7 5.5 6.33 7 5.5 7z"/></svg></span>
@@ -6007,7 +6008,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-15.15';
+const APP_VERSION='2026-12-15.16';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9018,7 +9019,9 @@ let _rkContInfo={};
 function _rkMarcarContado(ref,q){_rkContados.delete(ref);_rkContados.add(ref);_rkContInfo[ref]={t:Date.now(),q};}
 // Conteos de hoy guardados en el servidor (de cualquier celular): se suman a "Contados".
 // Usa el mismo reporte de "Reportes del día" (action=reporte_dia, acción reconteo_stock).
-async function _rkTraerContadosServidor(){
+function _rkSyncTxt(txt,err){const e=document.getElementById('rk-sync');if(e){e.textContent=txt;e.style.color=err?'#C62828':'#757575';}}
+async function _rkTraerContadosServidor(forzar){
+  if(forzar)_rkSyncTxt('☁️ Actualizando…');
   try{
     let cambio=false;
     if(_rkJornada&&_rkJornada!==_rkHoy()){_rkContados=_rkCargarContados();_rkBodega=_rkCargarBodega();cambio=true;} // pasaron las 9:00: empieza jornada nueva
@@ -9026,7 +9029,8 @@ async function _rkTraerContadosServidor(){
     const ini=_rkInicioJornada(),fechas=[isoLocalDate(ini)];
     if(isoLocalDate(new Date())!==fechas[0])fechas.push(isoLocalDate(new Date())); // antes de las 9: ayer + hoy
     const base=SYNC_URL+(SYNC_URL.indexOf('?')<0?'?':'&')+'action=reporte_dia&fecha=';
-    const listas=await Promise.all(fechas.map(f=>fetch(base+encodeURIComponent(f)).then(r=>r.json()).catch(()=>null)));
+    let falla='';
+    const listas=await Promise.all(fechas.map(f=>fetch(base+encodeURIComponent(f)).then(r=>{if(!r.ok)throw new Error('error '+r.status);return r.json();}).then(j=>{if(!j||!j.ok)throw new Error((j&&j.error)||'respuesta inválida');return j;}).catch(e=>{falla=(e&&e.message)||'sin conexión';return null;})));
     const items=[];
     listas.forEach(j=>{((j&&j.ok&&j.reporte&&j.reporte.items)||[]).filter(it=>it.accion==='reconteo_stock'&&it.sku).forEach(it=>{
       const m=String(it.fecha||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})/);
@@ -9040,11 +9044,14 @@ async function _rkTraerContadosServidor(){
       if(prev&&prev.t>=t)return; // ya hay un conteo igual o más nuevo en este celular
       _rkContados.delete(it.ref);_rkContados.add(it.ref);_rkContInfo[it.ref]={t,q:it.q};cambio=true;
     });
-    if(!cambio)return;
+    const nSrv=new Set(items.filter(it=>it.t>=ini.getTime()).map(it=>it.ref)).size;
+    if(falla)_rkSyncTxt('⚠️ No se pudo traer lo contado en otros celulares ('+falla+'). Toca aquí para reintentar · v'+APP_VERSION,true);
+    else _rkSyncTxt('☁️ Servidor: '+nSrv+' contados hoy (todos los celulares) · '+_rkHora(Date.now())+' · v'+APP_VERSION+' · toca para actualizar');
+    if(!cambio&&!forzar)return;
     _rkGuardarContados();
     const ov=document.getElementById('rk-ov'),a=document.activeElement;
     if(ov&&!ov.classList.contains('hidden')&&!(a&&a.closest&&a.closest('#rk-list')))rkRender(); // no redibuja si estás escribiendo
-  }catch(e){}
+  }catch(e){_rkSyncTxt('⚠️ Error al leer lo contado: '+((e&&e.message)||e)+' · v'+APP_VERSION,true);}
 }
 // Mientras Reconteo está abierto y visible, trae cada 1 minuto lo contado en otros celulares.
 setInterval(()=>{const ov=document.getElementById('rk-ov');if(ov&&!ov.classList.contains('hidden')&&document.visibilityState==='visible')_rkTraerContadosServidor();},60000);
