@@ -6008,7 +6008,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-15.17';
+const APP_VERSION='2026-12-15.18';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9083,10 +9083,43 @@ function _rkOkSpan(ref){const i=_rkContInfo[ref];return i?RK_OK_SPAN.replace('�
 function _rkBadges(p){
   let h='';
   const b=_rkBodega[p.ref];
-  if(b!=null)h+=' <span class="rk-bod">📦 Bodega '+fmt1(b)+'</span>';
+  if(b!=null)h+=' <span class="rk-bod" role="button" tabindex="0" data-rk-bodedit="'+p.ref+'" title="Corregir bodega">📦 Bodega '+fmt1(b)+' ✏️</span>';
   if(!_rkEnBodega()&&_rkContados.has(p.ref))h+=_rkOkSpan(p.ref);
   return h;
 }
+// Corregir lo anotado en bodega (desde Bodega o Sala). Si la sala ya se guardó con la bodega anterior,
+// se ajusta el stock solo: total = sala + bodega nueva (no hay que recontar la sala).
+async function rkCorregirBodega(ref){
+  const it=(DB.items||[]).find(x=>x.ref===ref);const nom=it?it.nombre:ref;
+  const old=_rkBodega[ref]||0,pk=it?_rkPack(it):null;
+  const txt=await dlgPrompt('📦 Corregir bodega de "'+nom+'"\nAnotado: '+fmt1(old)+' u'+(pk?' ('+pk.w+' ×'+pk.f+')':'')+
+    '\n\nEscribe el total correcto de bodega en unidades'+(pk?' (o "2d+3" = 2 '+pk.w+' + 3 sueltas)':'')+'. 0 = nada en bodega.',String(old));
+  if(txt==null)return;
+  let n=0,mal=false;
+  String(txt).toLowerCase().replace(/\s+/g,'').split('+').forEach(x=>{if(!x)return;const d=/d$/.test(x);const v=Number(x.replace(/d$/,''));if(isNaN(v)||v<0)mal=true;else n+=d?v*(pk?pk.f:1):v;});
+  n=Math.round(n*100)/100;
+  if(mal){sonidoError();showToast('Cantidad inválida');return;}
+  if(n===old){showToast('Sin cambios');return;}
+  const ci=_rkContInfo[ref];
+  const salaIncluia=_rkContados.has(ref)&&ci&&(!_rkBodT[ref]||_rkBodT[ref]<=ci.t); // la sala guardada ya sumó la bodega anterior
+  _rkBodega[ref]=n;_rkBodT[ref]=Date.now();_rkGuardarBodega();
+  try{
+    const r1=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'reconteo_bodega',payload:{sku:ref,cantidad:n,responsable:''}})});
+    const j1=await r1.json();if(!j1||!j1.ok)throw new Error((j1&&j1.error)||'no se compartió');
+    if(salaIncluia){
+      const total=Math.max(0,Math.round((ci.q-old+n)*100)/100);
+      const r2=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'ajustar_stock',payload:{sku:ref,stockNuevo:total,responsable:''}})});
+      const j2=await r2.json();if(!j2||!j2.ok)throw new Error((j2&&j2.error)||'no se ajustó el stock');
+      if(it){it.stock=j2.stockNuevo!=null?j2.stockNuevo:total;persist();}
+      _rkMarcarContado(ref,total);_rkGuardarContados();
+      sonidoGuardado();showToast('📦 '+nom+': bodega '+fmt1(old)+' → '+fmt1(n)+' · stock '+fmt1(ci.q)+' → '+fmt1(total));
+    }else{
+      sonidoGuardado();showToast('📦 '+nom+': bodega '+fmt1(old)+' → '+fmt1(n)+(_rkEnBodega()?'':' (falta contar sala)'));
+    }
+  }catch(e){sonidoError();showToast('Error: '+((e&&e.message)||'sin conexión')+' — la corrección quedó solo en este celular');}
+  rkRender();
+}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#rk-ov [data-rk-bodedit]');if(b){e.preventDefault();e.stopPropagation();rkCorregirBodega(b.dataset.rkBodedit);}},true);
 // Sin venta en 30 días y sin stock: no vale la pena contarlos (se pueden mostrar con el aviso).
 function _rkEsMuerto(it){return !((it.u30||0)>0)&&(Number(it.stock)||0)===0;} // stock negativo se muestra: es un error de conteo
 (function(){
@@ -9109,7 +9142,7 @@ function _rkEsMuerto(it){return !((it.u30||0)>0)&&(Number(it.stock)||0)===0;} //
   '.rk-lugar button{flex:1;padding:10px 4px;border:0;background:#fff;color:var(--verde);font-weight:700;font-size:14px;cursor:pointer}'+
   '.rk-lugar button.on{background:var(--verde);color:#fff}'+
   '.rk-lugar.bod{border-color:#8A5A00}.rk-lugar.bod button{color:#8A5A00}.rk-lugar.bod button.on{background:#8A5A00;color:#fff}'+
-  '.rk-bod{font-size:12px;font-weight:700;color:#8A5A00;background:#FFF1D6;border-radius:10px;padding:2px 8px;white-space:nowrap}'+
+  '.rk-bod{cursor:pointer;font-size:12px;font-weight:700;color:#8A5A00;background:#FFF1D6;border-radius:10px;padding:2px 8px;white-space:nowrap}'+
   '.rk-terminar{width:100%;margin:0 0 8px;padding:10px;border-radius:var(--r-md);border:1.5px solid #8A5A00;background:#FFF1D6;color:#8A5A00;font-weight:700;font-size:13px;cursor:pointer}'+
   '.rk-prov{font-size:12px;font-weight:700;color:var(--verde);margin-top:2px}.rk-prov.otro{color:var(--rojo)}'+
   '.rk-del{display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:4px 0;background:none;border:0;color:var(--muted);font-size:12px;cursor:pointer}'+
