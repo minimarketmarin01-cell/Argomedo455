@@ -6008,7 +6008,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-15.19';
+const APP_VERSION='2026-12-15.20';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -8671,7 +8671,7 @@ function _fpIsoADDMMAAAA(iso){
   return m?(m[3]+'/'+m[2]+'/'+m[1]):(iso||'');
 }
 const FP_MOV_ETIQUETAS={
-  recepcion_stock:ico('inventario',16)+' Recepción',reconteo_stock:ico('conteo',16)+' Reconteo',reconteo_bodega:ico('inventario',16)+' Conteo en bodega (no cambia stock)',editar_producto:ico('editar',16)+' Producto editado',
+  recepcion_stock:ico('inventario',16)+' Recepción',reconteo_stock:ico('conteo',16)+' Reconteo',reconteo_bodega:ico('inventario',16)+' Conteo en bodega',editar_producto:ico('editar',16)+' Producto editado',
   editar_barcode:ico('etiqueta',16)+' Código de barras editado',editar_precio:ico('dinero',16)+' Precio editado',
   eliminar_producto:ico('basura',16)+' Producto eliminado',crear_producto:ico('nuevo',16)+' Producto creado'
 };
@@ -9016,7 +9016,26 @@ function _rkCargarContados(){
 function _rkGuardarContados(){try{localStorage.setItem(RK_LS,JSON.stringify({fecha:_rkHoy(),refs:[..._rkContados],info:_rkContInfo}));}catch(e){}}
 // Hora y cantidad de cada conteo del día (para "Contados": el último arriba).
 let _rkContInfo={};
-function _rkMarcarContado(ref,q){_rkContados.delete(ref);_rkContados.add(ref);_rkContInfo[ref]={t:Date.now(),q};}
+function _rkMarcarContado(ref,q,s){_rkContados.delete(ref);_rkContados.add(ref);_rkContInfo[ref]={t:Date.now(),q,s:s!=null?s:undefined};}
+// Lo contado hoy en sala (sin bodega). 0 si la sala aún no se cuenta hoy.
+function _rkSalaDe(ref){
+  const ci=_rkContInfo[ref];if(!_rkContados.has(ref)||!ci)return 0;
+  if(ci.s!=null)return ci.s;
+  return Math.max(0,Math.round((ci.q-((_rkBodT[ref]&&_rkBodT[ref]<=ci.t)?(_rkBodega[ref]||0):0))*100)/100);
+}
+// Guarda la bodega en el servidor y fija el stock = bodega + sala de hoy (sala 0 si aún no se cuenta).
+async function _rkGuardarBodegaTotal(ref,n){
+  const it=(DB.items||[]).find(x=>x.ref===ref);
+  const salaContada=_rkContados.has(ref)&&!!_rkContInfo[ref],sala=_rkSalaDe(ref);
+  const total=Math.round((n+sala)*100)/100;
+  _rkBodega[ref]=n;_rkBodT[ref]=Date.now();_rkGuardarBodega();
+  const res=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'reconteo_bodega',payload:{sku:ref,cantidad:n,stockTotal:total,responsable:''}})});
+  const j=await res.json();
+  if(!j||!j.ok)throw new Error((j&&j.error)||'no se pudo guardar');
+  if(it){it.stock=j.stockNuevo!=null?j.stockNuevo:total;if(j.trackHabilitado)it.track=true;persist();}
+  if(salaContada){const ci=_rkContInfo[ref];_rkContInfo[ref]={t:ci.t,q:total,s:sala};_rkGuardarContados();}
+  return {total,sala,salaContada,j};
+}
 // Conteos de hoy guardados en el servidor (de cualquier celular): se suman a "Contados".
 // Usa el mismo reporte de "Reportes del día" (action=reporte_dia, acción reconteo_stock).
 function _rkSyncTxt(txt,err){const e=document.getElementById('rk-sync');if(e){e.textContent=txt;e.style.color=err?'#C62828':'#757575';}}
@@ -9037,18 +9056,21 @@ async function _rkTraerContadosServidor(forzar){
       if(m)items.push({ref:String(it.sku),q:Number(it.stock),bod:it.accion==='reconteo_bodega',t:new Date(+m[3],m[2]-1,+m[1],+m[4],+m[5]).getTime(),id:Number(it.filaIndex)||0});
     });});
     items.sort((x,y)=>(x.t-y.t)||(x.id-y.id)); // del más antiguo al más nuevo
+    const bodRun={}; // bodega vigente (según el servidor) al momento de cada conteo de sala
     items.forEach((it,i)=>{
       if(it.t<ini.getTime())return; // contado antes de las 9:00 de esta jornada
       const t=it.t+i; // mantiene el orden dentro del mismo minuto
-      if(it.bod){ // conteo de bodega de cualquier celular: se suma al contar la sala
+      if(it.bod){ // conteo de bodega de cualquier celular (ya fijó el stock = bodega + sala)
+        bodRun[it.ref]=it.q;
         if(_rkBodT[it.ref]&&_rkBodT[it.ref]>=t)return;
+        const ci=_rkContInfo[it.ref],sal=(ci&&_rkContados.has(it.ref)&&ci.t<t)?_rkSalaDe(it.ref):null;
         _rkBodega[it.ref]=it.q;_rkBodT[it.ref]=t;bodCambio=cambio=true;
-        const ci=_rkContInfo[it.ref];if(_rkContados.has(it.ref)&&(!ci||ci.t<t))_rkContados.delete(it.ref); // sala contada antes: vuelve a pendiente
+        if(sal!=null)_rkContInfo[it.ref]={t:ci.t,q:Math.round((sal+it.q)*100)/100,s:sal};
         return;
       }
       const prev=_rkContInfo[it.ref];
       if(prev&&prev.t>=t)return; // ya hay un conteo igual o más nuevo en este celular
-      _rkContados.delete(it.ref);_rkContados.add(it.ref);_rkContInfo[it.ref]={t,q:it.q};cambio=true;
+      _rkContados.delete(it.ref);_rkContados.add(it.ref);_rkContInfo[it.ref]={t,q:it.q,s:Math.max(0,Math.round((it.q-(bodRun[it.ref]||0))*100)/100)};cambio=true;
     });
     if(bodCambio)_rkGuardarBodega();
     const nSrv=new Set(items.filter(it=>!it.bod&&it.t>=ini.getTime()).map(it=>it.ref)).size;
@@ -9066,7 +9088,7 @@ setInterval(()=>{const ov=document.getElementById('rk-ov');if(ov&&!ov.classList.
 function _rkHora(t){const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
 function _rkVerHoy(){rkState.cat='';rkState.search='';rkState.foco=null;rkState.hoyTodos=true;rkState.vista='cont';rkState.lugar='sala';_rkGuardarBodega();
   const inp=document.getElementById('rk-all');if(inp)inp.value='🕘 Contados hoy';document.getElementById('rk-x').classList.add('on');rkRender();_rkTraerContadosServidor();}
-// Conteo en dos lugares: lo contado en "Bodega" no va a Loyverse, pero se comparte con los demás celulares (reconteo_bodega);
+// Conteo en dos lugares: cada conteo (bodega o sala) fija en Loyverse el stock = bodega + sala de hoy y se comparte con los demás celulares;
 // en "Sala" se suma lo de bodega y se guarda el total. Se borra solo al cambiar el día.
 const RK_BOD='rk_bodega_v1';
 let _rkBodega={},_rkBodT={};
@@ -9087,8 +9109,7 @@ function _rkBadges(p){
   if(!_rkEnBodega()&&_rkContados.has(p.ref))h+=_rkOkSpan(p.ref);
   return h;
 }
-// Corregir lo anotado en bodega (desde Bodega o Sala). Si la sala ya se guardó con la bodega anterior,
-// se ajusta el stock solo: total = sala + bodega nueva (no hay que recontar la sala).
+// Corregir lo anotado en bodega (desde Bodega o Sala): el stock queda = bodega nueva + sala contada hoy.
 async function rkCorregirBodega(ref){
   const it=(DB.items||[]).find(x=>x.ref===ref);const nom=it?it.nombre:ref;
   const old=_rkBodega[ref]||0,pk=it?_rkPack(it):null;
@@ -9100,23 +9121,11 @@ async function rkCorregirBodega(ref){
   n=Math.round(n*100)/100;
   if(mal){sonidoError();showToast('Cantidad inválida');return;}
   if(n===old){showToast('Sin cambios');return;}
-  const ci=_rkContInfo[ref];
-  const salaIncluia=_rkContados.has(ref)&&ci&&(!_rkBodT[ref]||_rkBodT[ref]<=ci.t); // la sala guardada ya sumó la bodega anterior
-  _rkBodega[ref]=n;_rkBodT[ref]=Date.now();_rkGuardarBodega();
   try{
-    const r1=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'reconteo_bodega',payload:{sku:ref,cantidad:n,responsable:''}})});
-    const j1=await r1.json();if(!j1||!j1.ok)throw new Error((j1&&j1.error)||'no se compartió');
-    if(salaIncluia){
-      const total=Math.max(0,Math.round((ci.q-old+n)*100)/100);
-      const r2=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'ajustar_stock',payload:{sku:ref,stockNuevo:total,responsable:''}})});
-      const j2=await r2.json();if(!j2||!j2.ok)throw new Error((j2&&j2.error)||'no se ajustó el stock');
-      if(it){it.stock=j2.stockNuevo!=null?j2.stockNuevo:total;persist();}
-      _rkMarcarContado(ref,total);_rkGuardarContados();
-      sonidoGuardado();showToast('📦 '+nom+': bodega '+fmt1(old)+' → '+fmt1(n)+' · stock '+fmt1(ci.q)+' → '+fmt1(total));
-    }else{
-      sonidoGuardado();showToast('📦 '+nom+': bodega '+fmt1(old)+' → '+fmt1(n)+(_rkEnBodega()?'':' (falta contar sala)'));
-    }
-  }catch(e){sonidoError();showToast('Error: '+((e&&e.message)||'sin conexión')+' — la corrección quedó solo en este celular');}
+    const r=await _rkGuardarBodegaTotal(ref,n);
+    if(r.j.avisoStock){sonidoError();showToast(r.j.avisoStock);}
+    else{sonidoGuardado();showToast('📦 '+nom+': bodega '+fmt1(old)+' → '+fmt1(n)+' · stock '+fmt1(r.total)+(r.salaContada?' (+ '+fmt1(r.sala)+' sala)':' (falta contar sala)'));}
+  }catch(e){sonidoError();showToast('Error: '+((e&&e.message)||'sin conexión')+' — el stock no cambió');}
   rkRender();
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#rk-ov [data-rk-bodedit]');if(b){e.preventDefault();e.stopPropagation();rkCorregirBodega(b.dataset.rkBodedit);}},true);
@@ -9426,7 +9435,9 @@ function rkRender(){
       inp.addEventListener('input',()=>{
         const t=_rkTotalFila(row);
         const b=_rkEnBodega()?0:(_rkBodega[row.dataset.rkRef]||0);
+        const sl=_rkEnBodega()?_rkSalaDe(row.dataset.rkRef):0;
         if(t==null||isNaN(t))tot.textContent='';
+        else if(_rkEnBodega())tot.textContent=sl?fmt1(t)+' + '+fmt1(sl)+' sala = '+fmt1(t+sl)+' u':'stock '+fmt1(t)+' u (falta sala)';
         else if(b)tot.textContent=fmt1(t)+' + '+fmt1(b)+' bodega = '+fmt1(t+b)+' u';
         else tot.textContent=row.querySelector('input[data-rk-pack]')?'= '+fmt1(t)+' u':'';
       });
@@ -9543,13 +9554,16 @@ async function rkGuardarFila(row){
   const it=DB.items.find(x=>x.ref===ref);
   if(_rkEnBodega()){
     // Bodega: solo se anota en el celular; vuelve a quedar pendiente en Sala.
-    _rkBodega[ref]=contado;_rkBodT[ref]=Date.now();_rkGuardarBodega();
-    fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'reconteo_bodega',payload:{sku:ref,cantidad:contado,responsable:''}})})
-      .then(r=>r.json()).then(j=>{if(!j||!j.ok){sonidoError();showToast('Bodega no se compartió: '+((j&&j.error)||'error')+' (quedó en este celular)');}})
-      .catch(()=>{sonidoError();showToast('Sin conexión: la bodega de '+(it?it.nombre:ref)+' quedó solo en este celular');});
-    _rkContados.delete(ref);_rkGuardarContados();
-    sonidoGuardado();showToast('📦 '+(it?it.nombre:ref)+' → bodega '+fmt1(contado)+' (falta sala)');
-    _rkTrasGuardar(row,ref,it);
+    const insB=[...row.querySelectorAll('input')];
+    row.dataset.rkGuardando='1';insB.forEach(i=>i.disabled=true);
+    try{
+      const r=await _rkGuardarBodegaTotal(ref,contado);
+      if(r.j.avisoStock){sonidoError();showToast(r.j.avisoStock);}
+      else{sonidoGuardado();showToast('📦 '+(it?it.nombre:ref)+' → bodega '+fmt1(contado)+' · stock '+fmt1(r.total)+(r.salaContada?' ('+fmt1(contado)+' bodega + '+fmt1(r.sala)+' sala)':' (falta contar sala)'));}
+      _rkTrasGuardar(row,ref,it);
+    }catch(e){
+      sonidoError();showToast('Error: '+((e&&e.message)||'sin conexión')+' — el stock no cambió (la bodega quedó anotada en este celular)');
+    }finally{row.dataset.rkGuardando='';insB.forEach(i=>i.disabled=false);}
     return;
   }
   const bod=_rkBodega[ref]||0;
@@ -9563,7 +9577,7 @@ async function rkGuardarFila(row){
     if(j&&j.ok){
       if(it){it.stock=j.stockNuevo!=null?j.stockNuevo:nuevo;if(j.trackHabilitado)it.track=true;}
       persist();
-      _rkMarcarContado(ref,nuevo);_rkGuardarContados();
+      _rkMarcarContado(ref,nuevo,contado);_rkGuardarContados();
       if(j.avisoStock){sonidoError();showToast(j.avisoStock);}
       else{sonidoGuardado();showToast((j.trackHabilitado?'Seguimiento activado · ':'')+(it?it.nombre:ref)+' → '+fmt1(nuevo)+(bod?' ('+fmt1(bod)+' bodega + '+fmt1(contado)+' sala)':''));}
       _rkTrasGuardar(row,ref,it);
@@ -9594,7 +9608,7 @@ function rkTerminar(){
         try{
           const res=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'ajustar_stock',payload:{sku:r,stockNuevo:_rkBodega[r],responsable:''}})});
           const j=await res.json();
-          if(j&&j.ok){ok++;const it=(DB.items||[]).find(x=>x.ref===r);if(it)it.stock=j.stockNuevo!=null?j.stockNuevo:_rkBodega[r];_rkMarcarContado(r,_rkBodega[r]);}
+          if(j&&j.ok){ok++;const it=(DB.items||[]).find(x=>x.ref===r);if(it)it.stock=j.stockNuevo!=null?j.stockNuevo:_rkBodega[r];_rkMarcarContado(r,_rkBodega[r],0);}
         }catch(e){}
       }
       persist();_rkGuardarContados();
@@ -17239,7 +17253,7 @@ document.getElementById('rz-cerrar').onclick=()=>cerrarModal('rz-ov');
 // ===================== REPORTES DEL DÍA (todos los movimientos de auditoría por fecha) =====================
 const ACCION_LABELS={
   recepcion_stock:ico('inventario',16)+' Recepción',
-  reconteo_stock:ico('conteo',16)+' Reconteo de stock',recuento_stock:ico('conteo',16)+' Reconteo de stock',reconteo_bodega:ico('inventario',16)+' Conteo en bodega (no cambia stock)',
+  reconteo_stock:ico('conteo',16)+' Reconteo de stock',recuento_stock:ico('conteo',16)+' Reconteo de stock',reconteo_bodega:ico('inventario',16)+' Conteo en bodega',
   merma:ico('basura',16)+' Merma',
   retiro_vencimiento:ico('calendario',16)+' Retiro por vencimiento',
   cambio_precio:ico('dinero',16)+' Cambio de precio',

@@ -3523,7 +3523,7 @@ async function accionLoteNuevo(env, payload) {
 //  huérfana desde que se portó Fase 2 y nunca se reemplazó, así que las 5
 //  pantallas de arriba fallaban siempre con "Indica el motivo del ajuste".
 // ============================================================
-// Conteo en bodega (Reconteo con Bodega/Sala): NO cambia el stock. Solo deja registro en auditoría
+// Conteo en bodega (Reconteo con Bodega/Sala). Con stockTotal fija el stock (bodega + sala); siempre deja registro en auditoría
 // (acción "reconteo_bodega") para que todos los celulares vean lo contado en bodega y lo sumen al contar la sala.
 async function accionReconteoBodega(env, payload) {
   payload = payload || {};
@@ -3533,12 +3533,22 @@ async function accionReconteoBodega(env, payload) {
   if (payload.cantidad == null || payload.cantidad === "" || isNaN(n) || n < 0) throw new Error("Cantidad de bodega inválida");
   const it = await get(env, "SELECT * FROM productos WHERE sku = ?", sku);
   if (!it) throw new Error("SKU no encontrado en el catálogo: " + sku);
+  // stockTotal (opcional): la app manda bodega + sala ya contada hoy; se fija ese stock en Loyverse.
+  let total = null, aj = null;
+  if (payload.stockTotal != null && payload.stockTotal !== "") {
+    total = Number(payload.stockTotal);
+    if (isNaN(total) || total < 0) throw new Error("Stock total inválido");
+    aj = await accionAjustarStock(env, { sku, stockNuevo: total, responsable: payload.responsable, _sinAuditoria: true });
+  }
   await run(env,
     `INSERT INTO auditoria (fecha, accion, sku, producto, categoria, id_loyverse, stock, motivo, responsable)
      VALUES (?,?,?,?,?,?,?,?,?)`,
     fechaHoraDDMMAAAA(), "reconteo_bodega", sku, it.nombre, it.categoria, it.id_loyverse, n,
-    "Conteo en bodega (no cambia el stock): " + n, String(payload.responsable || "").trim());
-  return { sku, nombre: it.nombre, cantidad: n };
+    total == null ? "Conteo en bodega (no cambia el stock): " + n
+      : "Conteo en bodega: " + n + " · stock " + (aj && aj.stockAntes != null ? aj.stockAntes : "s/d") + " → " + total + " (bodega + sala)",
+    String(payload.responsable || "").trim());
+  return { sku, nombre: it.nombre, cantidad: n, stockNuevo: total, stockAntes: aj ? aj.stockAntes : undefined,
+    trackHabilitado: aj ? aj.trackHabilitado : undefined, avisoStock: aj ? aj.avisoStock : undefined };
 }
 
 async function accionAjustarStock(env, payload) {
@@ -3568,7 +3578,7 @@ async function accionAjustarStock(env, payload) {
       // guarda el conteo como referencia local, para no dejar al usuario sin poder
       // registrar su trabajo solo porque Loyverse no respondió en ese momento.
       await run(env, "UPDATE productos SET stock = ? WHERE sku = ?", nuevo, sku);
-      await run(env,
+      if (!payload._sinAuditoria) await run(env,
         `INSERT INTO auditoria (fecha, accion, sku, producto, categoria, id_loyverse, stock, motivo, responsable)
          VALUES (?,?,?,?,?,?,?,?,?)`,
         fechaHoraDDMMAAAA(), "recuento_stock", sku, it.nombre, it.categoria, it.id_loyverse, nuevo,
@@ -3585,7 +3595,7 @@ async function accionAjustarStock(env, payload) {
   const { storeId } = await obtenerStoreId(env);
   await loyversePost(env, "/inventory", { inventory_levels: [{ variant_id: it.variant_id, store_id: storeId, stock_after: nuevo }] });
   await run(env, "UPDATE productos SET stock = ? WHERE sku = ?", nuevo, sku);
-  await run(env,
+  if (!payload._sinAuditoria) await run(env,
     `INSERT INTO auditoria (fecha, accion, sku, producto, categoria, id_loyverse, stock, motivo, responsable)
      VALUES (?,?,?,?,?,?,?,?,?)`,
     fechaHoraDDMMAAAA(), "recuento_stock", sku, it.nombre, it.categoria, it.id_loyverse, nuevo,
@@ -6540,7 +6550,7 @@ const _servidor = {
       // POST { action:'ajustar_stock', payload:{sku,cantidad,motivo,responsable} }  →
       // corrige el stock a mano (conteo, merma, duplicado) y deja registro en auditoría.
       // POST { action:'reconteo_bodega', payload:{sku,cantidad,responsable} } → conteo en bodega (no cambia stock).
-      if (action === "reconteo_bodega") return json({ ok: true, ...(await accionReconteoBodega(env, payload)) });
+      if (action === "reconteo_bodega") { const r = await accionReconteoBodega(env, payload); if (r.stockNuevo != null) await marcarCatalogoActualizado(env); return json({ ok: true, ...r }); }
 
       if (action === "ajustar_stock") {
         const resultado = await accionAjustarStock(env, payload);
