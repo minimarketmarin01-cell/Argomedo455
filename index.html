@@ -6008,7 +6008,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-15.18';
+const APP_VERSION='2026-12-15.19';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -18585,6 +18585,26 @@ async function rvMarcarInformados(ids){
     else showToast('No se pudo marcar como informado: '+((j&&j.error)||'error'),'error');
   }catch(e){showToast('No se pudo marcar como informado (sin conexión)','error');}
 }
+// Tamaño del producto leído del nombre ("Coca 0.35L (350 ml)" → 350 ml, "Coca 2L Ret" → 2 L retornable).
+function _waTam(nombre){
+  const n=String(nombre||'');
+  const ret=/\bret(ornable)?\b/i.test(n);
+  let m=n.match(/(\d+(?:[.,]\d+)?)\s*(ml|cc)\b/i),v=null,u='ml';
+  if(m)v=parseFloat(m[1].replace(',','.'));
+  else if((m=n.match(/(\d+(?:[.,]\d+)?)\s*(l|lt|lts|litro|litros)\b/i)))v=parseFloat(m[1].replace(',','.'))*1000;
+  else if((m=n.match(/(\d+(?:[.,]\d+)?)\s*(kg|kilo|kilos)\b/i))){v=parseFloat(m[1].replace(',','.'))*1000;u='g';}
+  else if((m=n.match(/(\d+(?:[.,]\d+)?)\s*(g|gr|grs|gramos)\b/i))){v=parseFloat(m[1].replace(',','.'));u='g';}
+  if(v==null||!(v>0))return null;
+  v=Math.round(v);
+  const etq=(u==='ml'?(v>=1000?String(v/1000).replace('.',',')+' L':v+' ml'):(v>=1000?String(v/1000).replace('.',',')+' kg':v+' g'))+(ret?' retornable':'');
+  return {v,u,ret,etq};
+}
+function _waCmp(a,b){
+  if(!a&&!b)return 0;if(!a)return 1;if(!b)return -1; // sin tamaño al final
+  if(a.u!==b.u)return a.u==='ml'?-1:1;
+  if(a.v!==b.v)return b.v-a.v;
+  return (b.ret?1:0)-(a.ret?1:0); // retornable antes que desechable del mismo tamaño
+}
 function confirmarPedidoConCanal(canal){
   const soloEsteProv=soloEsteProveedor();
   const lines=currentOrderVisible();
@@ -18601,9 +18621,13 @@ function confirmarPedidoConCanal(canal){
       .map(ref=>{const it=DB.items.find(i=>i.ref===ref);return it?{it,nombre:it.nombre}:null;})
       .filter(Boolean);
     if(!lines.length&&!soloCambio.length){showToast('No hay productos en el pedido');return;}
-    const ordenadas=[...lines].sort((a,b)=>b.q-a.q);
+    // Ordenado por tamaño (lo pidió el vendedor): grupos del más grande al más chico, retornables aparte.
+    const ordenadas=[...lines].map(l=>({...l,_t:_waTam(l.nombre)})).sort((a,b)=>_waCmp(a._t,b._t)||b.q-a.q||a.nombre.localeCompare(b.nombre));
+    let _grupo=null;
     txt=`*Minimarket AZH SpA*\nRUT: 77.091.283-0\n\n*Proveedor: ${provNombre}*\nFecha: ${new Date().toLocaleDateString('es-CL')}\n\n`;
     ordenadas.forEach(l=>{
+      const g=l._t?l._t.etq:'Otros';
+      if(g!==_grupo){txt+=(_grupo===null?'':'\n')+'*'+g+'*\n';_grupo=g;}
       const cambio=cambiosMap[l.it.ref]||0;
       if(cambio>0){
         // Pedir y Cambio nunca se mezclan en una sola línea — cada uno con su propia etiqueta.
