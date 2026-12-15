@@ -6007,7 +6007,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-15.7';
+const APP_VERSION='2026-12-15.8';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9263,9 +9263,11 @@ function rkRender(){
   document.getElementById('rk-lbl').textContent=lista.length+' producto'+(lista.length===1?'':'s');
   document.getElementById('rk-val').textContent=cat?cat:(q?'búsqueda':(_rkHoyActivo()?'contados hoy':'elige categoría o busca'));
   if(!hay){
-    box.innerHTML='<div class="vc-empty">Elige un proveedor o escribe/escanea para buscar.</div>'+(_rkContados.size?'<button type="button" class="rk-volver" id="rk-hoy">🕘 Ver contados hoy ('+_rkContados.size+'), último primero</button>':'');
+    box.innerHTML=`<div class="rk-lugar${_rkEnBodega()?' bod':''}"><button type="button" data-rk-lugar="bodega" class="${_rkEnBodega()?'on':''}">📦 Bodega</button><button type="button" data-rk-lugar="sala" class="${_rkEnBodega()?'':'on'}">🏪 Sala</button></div>`+
+      '<div class="vc-empty">Elige un proveedor o escribe/escanea para buscar.</div>'+(_rkContados.size?'<button type="button" class="rk-volver" id="rk-hoy">🕘 Ver contados hoy ('+_rkContados.size+'), último primero</button>':'');
     const bh=document.getElementById('rk-hoy');if(bh)bh.onclick=_rkVerHoy;
-    _rkMoverControles(null);
+    box.querySelectorAll('[data-rk-lugar]').forEach(b=>b.onclick=()=>{rkState.lugar=b.dataset.rkLugar;rkState.vista='pend';_rkGuardarBodega();rkRender();});
+    _rkMoverControles(box);
     return;
   }
   const base=rkBase();
