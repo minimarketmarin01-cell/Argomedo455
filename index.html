@@ -5983,7 +5983,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-15.3';
+const APP_VERSION='2026-12-15.4';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -8999,6 +8999,7 @@ function _rkEsMuerto(it){return !((it.u30||0)>0)&&(Number(it.stock)||0)===0;} //
   '.rk-cnt .rk-x{font-size:12px;color:var(--muted);text-align:center;line-height:1.1}'+
   '.rk-tot{font-size:12px;font-weight:700;color:var(--verde);min-height:14px;text-align:right}'+
   '.rk-der{display:flex;flex-direction:column;align-items:flex-end;gap:2px}'+
+  '.rk-del{display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:4px 0;background:none;border:0;color:var(--muted);font-size:12px;cursor:pointer}'+
   '</style>');
 })();
 function rkActualizarAvance(_l,hay){
@@ -9149,9 +9150,9 @@ function _rkFilaHTML(p,esFoco){
       <div class="sm-info">
         <div class="nom">${p.nombre}${_rkContados.has(p.ref)?' <span class="rk-ok" style="font-size:12px;font-weight:700;color:var(--verde);background:#E3F0DD;border-radius:10px;padding:2px 8px;white-space:nowrap">✓ Contado</span>':''}</div>
         <div class="meta">sistema: ${_rkSistemaTxt(p)}${p.barcode?' · '+p.barcode:''}</div>
+        <button type="button" class="rk-del" data-rk-eliminar="${p.ref}" data-id="${p.id||''}" title="Eliminar producto"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>Eliminar</button>
       </div>
       <div class="rk-der">${campo}<div class="rk-tot"></div></div>
-      <button type="button" class="mc-dr-eliminar" data-rk-eliminar="${p.ref}" data-id="${p.id||''}" title="Eliminar producto"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
     </div>`;
 }
 function _rkTotalFila(row){
