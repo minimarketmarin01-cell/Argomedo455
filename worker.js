@@ -3523,6 +3523,24 @@ async function accionLoteNuevo(env, payload) {
 //  huérfana desde que se portó Fase 2 y nunca se reemplazó, así que las 5
 //  pantallas de arriba fallaban siempre con "Indica el motivo del ajuste".
 // ============================================================
+// Conteo en bodega (Reconteo con Bodega/Sala): NO cambia el stock. Solo deja registro en auditoría
+// (acción "reconteo_bodega") para que todos los celulares vean lo contado en bodega y lo sumen al contar la sala.
+async function accionReconteoBodega(env, payload) {
+  payload = payload || {};
+  const sku = String(payload.sku || "").trim();
+  if (!sku) throw new Error("Falta el SKU");
+  const n = Number(payload.cantidad);
+  if (payload.cantidad == null || payload.cantidad === "" || isNaN(n) || n < 0) throw new Error("Cantidad de bodega inválida");
+  const it = await get(env, "SELECT * FROM productos WHERE sku = ?", sku);
+  if (!it) throw new Error("SKU no encontrado en el catálogo: " + sku);
+  await run(env,
+    `INSERT INTO auditoria (fecha, accion, sku, producto, categoria, id_loyverse, stock, motivo, responsable)
+     VALUES (?,?,?,?,?,?,?,?,?)`,
+    fechaHoraDDMMAAAA(), "reconteo_bodega", sku, it.nombre, it.categoria, it.id_loyverse, n,
+    "Conteo en bodega (no cambia el stock): " + n, String(payload.responsable || "").trim());
+  return { sku, nombre: it.nombre, cantidad: n };
+}
+
 async function accionAjustarStock(env, payload) {
   payload = payload || {};
   const sku = String(payload.sku || "").trim();
@@ -6521,6 +6539,9 @@ const _servidor = {
 
       // POST { action:'ajustar_stock', payload:{sku,cantidad,motivo,responsable} }  →
       // corrige el stock a mano (conteo, merma, duplicado) y deja registro en auditoría.
+      // POST { action:'reconteo_bodega', payload:{sku,cantidad,responsable} } → conteo en bodega (no cambia stock).
+      if (action === "reconteo_bodega") return json({ ok: true, ...(await accionReconteoBodega(env, payload)) });
+
       if (action === "ajustar_stock") {
         const resultado = await accionAjustarStock(env, payload);
         await marcarCatalogoActualizado(env);
