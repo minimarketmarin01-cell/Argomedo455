@@ -6007,7 +6007,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-15.6';
+const APP_VERSION='2026-12-15.7';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9001,10 +9001,17 @@ let _rkContados=new Set();
 const RK_LS='rk_contados_v1';
 function _rkHoy(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
 function _rkCargarContados(){
-  try{const o=JSON.parse(localStorage.getItem(RK_LS)||'null');if(o&&o.fecha===_rkHoy()&&Array.isArray(o.refs))return new Set(o.refs);}catch(e){}
+  _rkContInfo={};
+  try{const o=JSON.parse(localStorage.getItem(RK_LS)||'null');if(o&&o.fecha===_rkHoy()&&Array.isArray(o.refs)){_rkContInfo=o.info||{};return new Set(o.refs);}}catch(e){}
   return new Set();
 }
-function _rkGuardarContados(){try{localStorage.setItem(RK_LS,JSON.stringify({fecha:_rkHoy(),refs:[..._rkContados]}));}catch(e){}}
+function _rkGuardarContados(){try{localStorage.setItem(RK_LS,JSON.stringify({fecha:_rkHoy(),refs:[..._rkContados],info:_rkContInfo}));}catch(e){}}
+// Hora y cantidad de cada conteo del día (para "Contados": el último arriba).
+let _rkContInfo={};
+function _rkMarcarContado(ref,q){_rkContados.delete(ref);_rkContados.add(ref);_rkContInfo[ref]={t:Date.now(),q};}
+function _rkHora(t){const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
+function _rkVerHoy(){rkState.cat='';rkState.search='';rkState.foco=null;rkState.hoyTodos=true;rkState.vista='cont';rkState.lugar='sala';_rkGuardarBodega();
+  const inp=document.getElementById('rk-all');if(inp)inp.value='';document.getElementById('rk-x').classList.add('on');rkRender();}
 // Conteo en dos lugares: en "Bodega" lo contado queda solo en el celular (no va a Loyverse);
 // en "Sala" se suma lo de bodega y se guarda el total. Se borra solo al cambiar el día.
 const RK_BOD='rk_bodega_v1';
@@ -9018,11 +9025,12 @@ function _rkEnBodega(){return rkState.lugar==='bodega';}
 function _rkHechos(){return _rkEnBodega()?new Set(Object.keys(_rkBodega)):_rkContados;}
 function _rkBodegaSinSala(){return Object.keys(_rkBodega).filter(r=>!_rkContados.has(r));}
 const RK_OK_SPAN=' <span class="rk-ok" style="font-size:12px;font-weight:700;color:var(--verde);background:#E3F0DD;border-radius:10px;padding:2px 8px;white-space:nowrap">✓ Contado</span>';
+function _rkOkSpan(ref){const i=_rkContInfo[ref];return i?RK_OK_SPAN.replace('✓ Contado','✓ '+_rkHora(i.t)+' · '+fmt1(i.q)+' u'):RK_OK_SPAN;}
 function _rkBadges(p){
   let h='';
   const b=_rkBodega[p.ref];
   if(b!=null)h+=' <span class="rk-bod">📦 Bodega '+fmt1(b)+'</span>';
-  if(!_rkEnBodega()&&_rkContados.has(p.ref))h+=RK_OK_SPAN;
+  if(!_rkEnBodega()&&_rkContados.has(p.ref))h+=_rkOkSpan(p.ref);
   return h;
 }
 // Sin venta en 30 días y sin stock: no vale la pena contarlos (se pueden mostrar con el aviso).
@@ -9066,7 +9074,7 @@ function rkActualizarAvance(_l,hay){
 }
 function rkAbrir(presetSearch){
   _rkContados=_rkCargarContados();_rkBodega=_rkCargarBodega();
-  rkState.cat='';rkState.search=presetSearch||'';rkState.sort='nombre';rkState.dir=1;rkState.foco=null;
+  rkState.cat='';rkState.search=presetSearch||'';rkState.sort='nombre';rkState.dir=1;rkState.foco=null;rkState.hoyTodos=false;
   if(!rkState.vista)rkState.vista='pend';
   if(rkState.ocultarMuertos==null)rkState.ocultarMuertos=true;
   const inp=document.getElementById('rk-all');if(inp)inp.value=presetSearch||'';
@@ -9127,7 +9135,7 @@ function rkPick(val){
   const inp=document.getElementById('rk-all');
   inp.onfocus=()=>rkOpenMenu(inp.value);
   inp.oninput=()=>{rkOpenMenu(inp.value);rkState.search=inp.value.trim();rkState.cat='';rkState.foco=null;document.getElementById('rk-x').classList.toggle('on',!!rkState.search);clearTimeout(window._rkSearchT);window._rkSearchT=setTimeout(rkRender,200);};
-  document.getElementById('rk-x').onclick=ev=>{ev.preventDefault();ev.stopPropagation();inp.value='';rkState.search='';rkState.cat='';rkState.foco=null;document.getElementById('rk-x').classList.remove('on');clearTimeout(window._rkSearchT);rkOpenMenu('');inp.focus();rkRender();};
+  document.getElementById('rk-x').onclick=ev=>{ev.preventDefault();ev.stopPropagation();inp.value='';rkState.search='';rkState.cat='';rkState.foco=null;rkState.hoyTodos=false;document.getElementById('rk-x').classList.remove('on');clearTimeout(window._rkSearchT);rkOpenMenu('');inp.focus();rkRender();};
   inp.addEventListener('keydown',e=>{
     const menu=document.getElementById('rk-menu');
     if(e.key==='Enter'){e.preventDefault();const a=menu.querySelector('.prov-opt.act')||menu.querySelector('.prov-opt[data-val="'+CSS.escape(inp.value)+'"]');menu.classList.add('hidden');if(a)rkPick(a.dataset.val);else inp.blur();}
@@ -9154,8 +9162,10 @@ document.querySelectorAll('#rk-head .rk-hcol').forEach(btn=>{
   };
 });
 // Lista del proveedor/búsqueda sin filtros de vista (sirve para el avance).
+function _rkHoyActivo(){return !!(rkState.hoyTodos&&!rkState.cat&&!rkState.search);}
 function rkBase(){
   let lista=(DB.items||[]);
+  if(_rkHoyActivo())return lista.filter(it=>_rkContados.has(it.ref));
   if(rkState.cat)lista=lista.filter(it=>it.prov===rkState.cat);
   const q=normTxt(rkState.search).trim();
   if(q){
@@ -9171,6 +9181,10 @@ function rkFiltrados(){
   if(rkState.vista==='pend')lista=lista.filter(p=>!H.has(p.ref));
   else if(rkState.vista==='cont')lista=lista.filter(p=>H.has(p.ref));
   const dir=rkState.dir;
+  if(rkState.vista==='cont'&&!_rkEnBodega()){
+    const orden=[..._rkContados];const pos=r=>{const i=_rkContInfo[r];return i?i.t:orden.indexOf(r);};
+    return lista.slice().sort((a,b)=>pos(b.ref)-pos(a.ref));
+  }
   if(rkState.sort==='stock'){
     lista=lista.slice().sort((a,b)=>{const sa=a.stock==null?-1:a.stock,sb=b.stock==null?-1:b.stock;return (sa-sb)*dir;});
   }else{
@@ -9243,13 +9257,14 @@ function rkRender(){
     b.querySelector('.ar').textContent=on?(rkState.dir===1?'▲':'▼'):'▲▼';
   });
   const cat=rkState.cat,q=rkState.search;
-  const hay=!!(cat||q);
+  const hay=!!(cat||q||_rkHoyActivo());
   rkActualizarAvance(null,hay);
   const lista=rkFiltrados();
   document.getElementById('rk-lbl').textContent=lista.length+' producto'+(lista.length===1?'':'s');
-  document.getElementById('rk-val').textContent=cat?cat:(q?'búsqueda':'elige categoría o busca');
+  document.getElementById('rk-val').textContent=cat?cat:(q?'búsqueda':(_rkHoyActivo()?'contados hoy':'elige categoría o busca'));
   if(!hay){
-    box.innerHTML='<div class="vc-empty">Elige un proveedor o escribe/escanea para buscar.</div>';
+    box.innerHTML='<div class="vc-empty">Elige un proveedor o escribe/escanea para buscar.</div>'+(_rkContados.size?'<button type="button" class="rk-volver" id="rk-hoy">🕘 Ver contados hoy ('+_rkContados.size+'), último primero</button>':'');
+    const bh=document.getElementById('rk-hoy');if(bh)bh.onclick=_rkVerHoy;
     _rkMoverControles(null);
     return;
   }
@@ -9425,7 +9440,7 @@ async function rkGuardarFila(row){
     if(j&&j.ok){
       if(it){it.stock=j.stockNuevo!=null?j.stockNuevo:nuevo;if(j.trackHabilitado)it.track=true;}
       persist();
-      _rkContados.add(ref);_rkGuardarContados();
+      _rkMarcarContado(ref,nuevo);_rkGuardarContados();
       if(j.avisoStock){sonidoError();showToast(j.avisoStock);}
       else{sonidoGuardado();showToast((j.trackHabilitado?'Seguimiento activado · ':'')+(it?it.nombre:ref)+' → '+fmt1(nuevo)+(bod?' ('+fmt1(bod)+' bodega + '+fmt1(contado)+' sala)':''));}
       _rkTrasGuardar(row,ref,it);
@@ -9456,7 +9471,7 @@ function rkTerminar(){
         try{
           const res=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'ajustar_stock',payload:{sku:r,stockNuevo:_rkBodega[r],responsable:''}})});
           const j=await res.json();
-          if(j&&j.ok){ok++;const it=(DB.items||[]).find(x=>x.ref===r);if(it)it.stock=j.stockNuevo!=null?j.stockNuevo:_rkBodega[r];_rkContados.add(r);}
+          if(j&&j.ok){ok++;const it=(DB.items||[]).find(x=>x.ref===r);if(it)it.stock=j.stockNuevo!=null?j.stockNuevo:_rkBodega[r];_rkMarcarContado(r,_rkBodega[r]);}
         }catch(e){}
       }
       persist();_rkGuardarContados();
