@@ -6007,11 +6007,15 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-15.14';
+const APP_VERSION='2026-12-15.15';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
-    return !!document.querySelector('.mm-ov:not(.hidden):not(#mas-ov)');   // el menú Más solo no frena la actualización
+    // El menú Más no frena la actualización. Reconteo tampoco, si no hay números escritos sin guardar
+    // (al recargar vuelve al mismo proveedor y posición: rkRestaurarUI).
+    return [...document.querySelectorAll('.mm-ov:not(.hidden):not(#mas-ov)')].some(m=>!(m.id==='rk-ov'&&
+      ![...m.querySelectorAll('#rk-list input')].some(i=>i.value!=='')&&!m.contains(document.activeElement)&&
+      document.getElementById('confirm-ov')?.classList.contains('hidden')!==false));
   }
   async function limpiarCacheYActualizarSW(){
     try{
@@ -8999,7 +9003,10 @@ document.getElementById('rk-cerrar').onclick=()=>cerrarModal('rk-ov');
 let _rkContados=new Set();
 // Contados del día: se guardan en el celular para no perder el avance si se cierra la app.
 const RK_LS='rk_contados_v1';
-function _rkHoy(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+// Jornada de conteo: de 9:00 a 9:00 del día siguiente (antes de las 9 sigue valiendo lo de ayer).
+function _rkInicioJornada(){const d=new Date();if(d.getHours()<9)d.setDate(d.getDate()-1);d.setHours(9,0,0,0);return d;}
+function _rkHoy(){const d=_rkInicioJornada();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+let _rkJornada='';
 function _rkCargarContados(){
   _rkContInfo={};
   try{const o=JSON.parse(localStorage.getItem(RK_LS)||'null');if(o&&o.fecha===_rkHoy()&&Array.isArray(o.refs)){_rkContInfo=o.info||{};return new Set(o.refs);}}catch(e){}
@@ -9013,17 +9020,25 @@ function _rkMarcarContado(ref,q){_rkContados.delete(ref);_rkContados.add(ref);_r
 // Usa el mismo reporte de "Reportes del día" (action=reporte_dia, acción reconteo_stock).
 async function _rkTraerContadosServidor(){
   try{
-    const res=await fetch(SYNC_URL+(SYNC_URL.indexOf('?')<0?'?':'&')+'action=reporte_dia&fecha='+encodeURIComponent(isoLocalDate(new Date())));
-    const j=await res.json();
-    const items=((j&&j.ok&&j.reporte&&j.reporte.items)||[]).filter(it=>it.accion==='reconteo_stock'&&it.sku).reverse(); // del más antiguo al más nuevo
     let cambio=false;
-    items.forEach((it,i)=>{
+    if(_rkJornada&&_rkJornada!==_rkHoy()){_rkContados=_rkCargarContados();_rkBodega=_rkCargarBodega();cambio=true;} // pasaron las 9:00: empieza jornada nueva
+    _rkJornada=_rkHoy();
+    const ini=_rkInicioJornada(),fechas=[isoLocalDate(ini)];
+    if(isoLocalDate(new Date())!==fechas[0])fechas.push(isoLocalDate(new Date())); // antes de las 9: ayer + hoy
+    const base=SYNC_URL+(SYNC_URL.indexOf('?')<0?'?':'&')+'action=reporte_dia&fecha=';
+    const listas=await Promise.all(fechas.map(f=>fetch(base+encodeURIComponent(f)).then(r=>r.json()).catch(()=>null)));
+    const items=[];
+    listas.forEach(j=>{((j&&j.ok&&j.reporte&&j.reporte.items)||[]).filter(it=>it.accion==='reconteo_stock'&&it.sku).forEach(it=>{
       const m=String(it.fecha||'').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})/);
-      if(!m)return;
-      const t=new Date(+m[3],m[2]-1,+m[1],+m[4],+m[5]).getTime()+i; // +i: mantiene el orden dentro del mismo minuto
-      const ref=String(it.sku),prev=_rkContInfo[ref];
+      if(m)items.push({ref:String(it.sku),q:Number(it.stock),t:new Date(+m[3],m[2]-1,+m[1],+m[4],+m[5]).getTime(),id:Number(it.filaIndex)||0});
+    });});
+    items.sort((x,y)=>(x.t-y.t)||(x.id-y.id)); // del más antiguo al más nuevo
+    items.forEach((it,i)=>{
+      if(it.t<ini.getTime())return; // contado antes de las 9:00 de esta jornada
+      const t=it.t+i; // mantiene el orden dentro del mismo minuto
+      const prev=_rkContInfo[it.ref];
       if(prev&&prev.t>=t)return; // ya hay un conteo igual o más nuevo en este celular
-      _rkContados.delete(ref);_rkContados.add(ref);_rkContInfo[ref]={t,q:Number(it.stock)};cambio=true;
+      _rkContados.delete(it.ref);_rkContados.add(it.ref);_rkContInfo[it.ref]={t,q:it.q};cambio=true;
     });
     if(!cambio)return;
     _rkGuardarContados();
