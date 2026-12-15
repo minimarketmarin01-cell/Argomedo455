@@ -6007,7 +6007,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-15.12';
+const APP_VERSION='2026-12-15.13';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9081,6 +9081,7 @@ function _rkEsMuerto(it){return !((it.u30||0)>0)&&(Number(it.stock)||0)===0;} //
   '.rk-lugar.bod{border-color:#8A5A00}.rk-lugar.bod button{color:#8A5A00}.rk-lugar.bod button.on{background:#8A5A00;color:#fff}'+
   '.rk-bod{font-size:12px;font-weight:700;color:#8A5A00;background:#FFF1D6;border-radius:10px;padding:2px 8px;white-space:nowrap}'+
   '.rk-terminar{width:100%;margin:0 0 8px;padding:10px;border-radius:var(--r-md);border:1.5px solid #8A5A00;background:#FFF1D6;color:#8A5A00;font-weight:700;font-size:13px;cursor:pointer}'+
+  '.rk-prov{font-size:12px;font-weight:700;color:var(--verde);margin-top:2px}.rk-prov.otro{color:var(--rojo)}'+
   '.rk-del{display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:4px 0;background:none;border:0;color:var(--muted);font-size:12px;cursor:pointer}'+
   '</style>');
 })();
@@ -9241,6 +9242,7 @@ function _rkFilaHTML(p,esFoco){
       <div class="sm-info">
         <div class="nom">${p.nombre}${_rkBadges(p)}</div>
         <div class="meta">sistema: ${_rkSistemaTxt(p)}${p.barcode?' · '+p.barcode:''}</div>
+        ${(esFoco||!rkState.cat||p.prov!==rkState.cat)?`<div class="rk-prov${rkState.cat&&p.prov!==rkState.cat?' otro':''}">🚚 ${(p.prov||'Sin proveedor').replace(/</g,'&lt;')}</div>`:''}
         <button type="button" class="rk-del" data-rk-eliminar="${p.ref}" data-id="${p.id||''}" title="Eliminar producto"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>Eliminar</button>
       </div>
       <div class="rk-der">${campo}<div class="rk-tot"></div></div>
