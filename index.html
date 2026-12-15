@@ -6007,7 +6007,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-15.10';
+const APP_VERSION='2026-12-15.11';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9271,8 +9271,34 @@ function _rkMoverControles(box){
     chips.appendChild(d);
   }
 }
+// ---- Recordar dónde quedaste en Reconteo (si la página se recarga o se actualiza) ----
+const RK_UI='rk_ui_v1';let _rkUiT=null;
+function _rkGuardarUI(){clearTimeout(_rkUiT);_rkUiT=setTimeout(()=>{try{
+  const ov=document.getElementById('rk-ov'),body=document.querySelector('#rk-ov .mm-body');
+  localStorage.setItem(RK_UI,JSON.stringify({abierto:!!ov&&!ov.classList.contains('hidden'),cat:rkState.cat||'',search:rkState.search||'',
+    vista:rkState.vista||'pend',sort:rkState.sort||'nombre',dir:rkState.dir===-1?-1:1,ocultarMuertos:rkState.ocultarMuertos!==false,
+    hoyTodos:!!rkState.hoyTodos,y:body?body.scrollTop:0,ts:Date.now()}));
+}catch(e){}},200);}
+function rkRestaurarUI(){
+  let u=null;try{u=JSON.parse(localStorage.getItem(RK_UI)||'null');}catch(e){}
+  if(!u||!u.abierto||!u.ts||Date.now()-u.ts>12*3600*1000)return; // solo si quedó abierto en las últimas 12 h
+  rkAbrir(u.search||'');
+  rkState.cat=u.cat||'';rkState.vista=u.vista||'pend';rkState.sort=u.sort||'nombre';rkState.dir=u.dir===-1?-1:1;
+  rkState.ocultarMuertos=u.ocultarMuertos!==false;rkState.hoyTodos=!!u.hoyTodos;
+  const inp=document.getElementById('rk-all');if(inp)inp.value=rkState.cat||rkState.search||'';
+  document.getElementById('rk-x').classList.toggle('on',!!(rkState.search||rkState.hoyTodos));
+  rkRender();
+  const body=document.querySelector('#rk-ov .mm-body');
+  if(body&&u.y){let n=0;(function tick(){body.scrollTop=u.y;if(++n<12&&Math.abs(body.scrollTop-u.y)>4)setTimeout(tick,150);})();}
+}
+(function(){
+  const ov=document.getElementById('rk-ov'),body=document.querySelector('#rk-ov .mm-body');
+  if(ov)new MutationObserver(_rkGuardarUI).observe(ov,{attributes:true,attributeFilter:['class']});
+  if(body)body.addEventListener('scroll',_rkGuardarUI,{passive:true});
+})();
 function rkRender(){
   const box=document.getElementById('rk-list');
+  _rkGuardarUI();
   _rkMoverControles(null); // vacía el encabezado antes de dibujar: evita ids duplicados (rk-muertos, rk-terminar)
   document.querySelectorAll('#rk-head .rk-hcol').forEach(b=>{
     const on=b.dataset.s===rkState.sort;
@@ -19252,6 +19278,7 @@ const _ui=restoreUI();
 render();renderProvDay();try{renderInicio2();}catch(e){}
 try{prCargarPendientes();}catch(e){} // badge de "Préstamos" en el menú Más — no debe interrumpir el arranque si falla
 if(_ui)restoreScroll(_ui);
+try{rkRestaurarUI();}catch(e){} // Reconteo vuelve donde quedaste tras recargar/actualizar
 // FIX bug de descuadre del carrito en tablet: _actualizarLayout() ya se había llamado más
 // arriba, pero en ese momento .sticky-hdr (buscador/filtros/leyenda) todavía estaba vacío
 // — se llena recién con render(), un poco más abajo. Eso dejaba --top-h/--hdr-h/--nav-h
