@@ -5983,7 +5983,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-14.6';
+const APP_VERSION='2026-12-15.2';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -8973,23 +8973,76 @@ const rkState={cat:'',search:'',sort:'nombre',dir:1};
 document.getElementById('mas-q-reconteo').onclick=()=>{document.getElementById('mas-ov').classList.add('hidden');rkAbrir();};
 document.getElementById('rk-cerrar').onclick=()=>cerrarModal('rk-ov');
 let _rkContados=new Set();
-function rkActualizarAvance(lista,hay){
+// Contados del día: se guardan en el celular para no perder el avance si se cierra la app.
+const RK_LS='rk_contados_v1';
+function _rkHoy(){const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
+function _rkCargarContados(){
+  try{const o=JSON.parse(localStorage.getItem(RK_LS)||'null');if(o&&o.fecha===_rkHoy()&&Array.isArray(o.refs))return new Set(o.refs);}catch(e){}
+  return new Set();
+}
+function _rkGuardarContados(){try{localStorage.setItem(RK_LS,JSON.stringify({fecha:_rkHoy(),refs:[..._rkContados]}));}catch(e){}}
+// Sin venta en 30 días y sin stock: no vale la pena contarlos (se pueden mostrar con el aviso).
+function _rkEsMuerto(it){return !((it.u30||0)>0)&&!((it.stock||0)>0);}
+(function(){
+  if(document.getElementById('rk-css'))return;
+  document.head.insertAdjacentHTML('beforeend','<style id="rk-css">'+
+  '.rk-thumb{flex:0 0 56px;width:56px;height:56px;align-self:center}'+
+  '.rk-chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}'+
+  '.rk-chip{border:1px solid var(--line);background:#fff;border-radius:16px;padding:6px 12px;font-size:13px;font-weight:700;color:var(--muted);cursor:pointer}'+
+  '.rk-chip.on{background:var(--verde);border-color:var(--verde);color:#fff}'+
+  '.rk-aviso{font-size:12px;color:var(--muted);margin:0 0 8px}'+
+  '.rk-aviso button{background:none;border:none;color:var(--azul);font-weight:700;font-size:12px;padding:0 0 0 4px;cursor:pointer}'+
+  '.rk-volver{width:100%;margin:0 0 8px;padding:10px;border-radius:var(--r-md);border:1.5px solid var(--azul);background:var(--azul-bg);color:var(--azul);font-weight:700;font-size:14px;cursor:pointer}'+
+  '.sm-row.rk-foco{border:2px solid var(--azul)}'+
+  '.rk-cnt{display:flex;align-items:center;gap:4px;flex-shrink:0}'+
+  '.rk-cnt input{width:52px;padding:8px 4px;border-radius:2px;border:1px solid var(--borde);text-align:center;font-size:16px}'+
+  '.rk-cnt .rk-x{font-size:12px;color:var(--muted);text-align:center;line-height:1.1}'+
+  '.rk-tot{font-size:12px;font-weight:700;color:var(--verde);min-height:14px;text-align:right}'+
+  '.rk-der{display:flex;flex-direction:column;align-items:flex-end;gap:2px}'+
+  '</style>');
+})();
+function rkActualizarAvance(_l,hay){
   const t=document.getElementById('rk-avance-txt'),pc=document.getElementById('rk-avance-pct'),b=document.getElementById('rk-avance-barra');
   if(!t)return;
-  const total=hay?lista.length:0;
-  let hechos=0;if(hay)lista.forEach(p=>{if(_rkContados.has(p.ref))hechos++;});
+  const lista=hay?rkBase().filter(p=>!(rkState.ocultarMuertos&&_rkEsMuerto(p))):[];
+  const total=lista.length;
+  let hechos=0;lista.forEach(p=>{if(_rkContados.has(p.ref))hechos++;});
   const pct=total?Math.round(hechos/total*100):0;
-  t.textContent=!hay?('Contados en esta sesión: '+_rkContados.size):((total&&hechos>=total)?'¡Lista completa! '+hechos+' de '+total:'Contados: '+hechos+' de '+total);
+  t.textContent=!hay?('Contados hoy: '+_rkContados.size):((total&&hechos>=total)?'¡Lista completa! '+hechos+' de '+total:'Contados: '+hechos+' de '+total);
   pc.textContent=hay?pct+'%':'';
   b.style.width=(hay?pct:0)+'%';
 }
 function rkAbrir(presetSearch){
-  _rkContados=new Set();
-  rkState.cat='';rkState.search=presetSearch||'';rkState.sort='nombre';rkState.dir=1;
+  _rkContados=_rkCargarContados();
+  rkState.cat='';rkState.search=presetSearch||'';rkState.sort='nombre';rkState.dir=1;rkState.foco=null;
+  if(!rkState.vista)rkState.vista='pend';
+  if(rkState.ocultarMuertos==null)rkState.ocultarMuertos=true;
   const inp=document.getElementById('rk-all');if(inp)inp.value=presetSearch||'';
   document.getElementById('rk-x').classList.toggle('on',!!presetSearch);
   abrirModal('rk-ov');
   rkRender();
+}
+// Escaneo dentro de un proveedor: muestra ese producto arriba sin perder la lista del proveedor.
+function rkEscaneado(code){
+  const c=String(code||'').trim();
+  const inp=document.getElementById('rk-all');
+  if(!rkState.cat){ // sin proveedor elegido: búsqueda normal, como antes
+    if(inp)inp.value=c;rkState.search=c;rkState.foco=null;document.getElementById('rk-x').classList.add('on');rkRender();return;
+  }
+  const it=(DB.items||[]).find(x=>x.barcode===c)||(DB.items||[]).find(x=>x.ref===c);
+  if(!it){sonidoError();showToast('Código '+c+' no encontrado');return;}
+  if(it.prov!==rkState.cat)showToast('Ojo: este producto es de '+it.prov);
+  const body=document.querySelector('#rk-ov .mm-body');
+  rkState.scrollAntes=body?body.scrollTop:0;
+  rkState.foco=it.ref;
+  rkRender();
+  if(body)body.scrollTop=0;
+  setTimeout(()=>{const f=document.querySelector('#rk-list .rk-foco input');if(f)f.focus();},150);
+}
+function rkVolver(){
+  rkState.foco=null;rkRender();
+  const body=document.querySelector('#rk-ov .mm-body');
+  if(body&&rkState.scrollAntes!=null)body.scrollTop=rkState.scrollAntes;
 }
 // ---- combo fusionado proveedor/producto (mismo patrón visual que prov-combo de Armar Pedido) ----
 function rkOpenMenu(filter){
@@ -9010,7 +9063,7 @@ function rkOpt(label,val,active){
   return d;
 }
 function rkPick(val){
-  rkState.cat=val;rkState.search='';rkState.sort='stock';rkState.dir=1; // ordena por stock ascendente al elegir proveedor
+  rkState.cat=val;rkState.search='';rkState.sort='nombre';rkState.dir=1;rkState.foco=null; // orden de góndola (por nombre)
   const inp=document.getElementById('rk-all');
   if(inp)inp.value=val;
   document.getElementById('rk-x').classList.remove('on');
@@ -9021,8 +9074,8 @@ function rkPick(val){
 (function(){
   const inp=document.getElementById('rk-all');
   inp.onfocus=()=>rkOpenMenu(inp.value);
-  inp.oninput=()=>{rkOpenMenu(inp.value);rkState.search=inp.value.trim();rkState.cat='';document.getElementById('rk-x').classList.toggle('on',!!rkState.search);clearTimeout(window._rkSearchT);window._rkSearchT=setTimeout(rkRender,200);};
-  document.getElementById('rk-x').onclick=ev=>{ev.preventDefault();ev.stopPropagation();inp.value='';rkState.search='';rkState.cat='';document.getElementById('rk-x').classList.remove('on');clearTimeout(window._rkSearchT);rkOpenMenu('');inp.focus();rkRender();};
+  inp.oninput=()=>{rkOpenMenu(inp.value);rkState.search=inp.value.trim();rkState.cat='';rkState.foco=null;document.getElementById('rk-x').classList.toggle('on',!!rkState.search);clearTimeout(window._rkSearchT);window._rkSearchT=setTimeout(rkRender,200);};
+  document.getElementById('rk-x').onclick=ev=>{ev.preventDefault();ev.stopPropagation();inp.value='';rkState.search='';rkState.cat='';rkState.foco=null;document.getElementById('rk-x').classList.remove('on');clearTimeout(window._rkSearchT);rkOpenMenu('');inp.focus();rkRender();};
   inp.addEventListener('keydown',e=>{
     const menu=document.getElementById('rk-menu');
     if(e.key==='Enter'){e.preventDefault();const a=menu.querySelector('.prov-opt.act')||menu.querySelector('.prov-opt[data-val="'+CSS.escape(inp.value)+'"]');menu.classList.add('hidden');if(a)rkPick(a.dataset.val);else inp.blur();}
@@ -9037,7 +9090,7 @@ function rkPick(val){
     document.getElementById('rk-menu').classList.add('hidden'); // el desplegable nunca debe verse con la cámara activa
     const reopen=()=>{document.getElementById('rk-ov').classList.remove('hidden');document.getElementById('rk-menu').classList.add('hidden');_sincronizarNav();};
     document.getElementById('rk-ov').classList.add('hidden');
-    openScanner(code=>{reopen();inp.value=code;rkState.search=code;rkState.cat='';document.getElementById('rk-x').classList.add('on');rkRender();},reopen);
+    openScanner(code=>{reopen();rkEscaneado(code);},reopen);
   };
 })();
 // ---- encabezado con orden ▲▼ (Artículo / Sistema) ----
@@ -9048,7 +9101,8 @@ document.querySelectorAll('#rk-head .rk-hcol').forEach(btn=>{
     rkRender();
   };
 });
-function rkFiltrados(){
+// Lista del proveedor/búsqueda sin filtros de vista (sirve para el avance).
+function rkBase(){
   let lista=(DB.items||[]);
   if(rkState.cat)lista=lista.filter(it=>it.prov===rkState.cat);
   const q=normTxt(rkState.search).trim();
@@ -9056,6 +9110,13 @@ function rkFiltrados(){
     const words=q.split(/\s+/).filter(Boolean);
     lista=lista.filter(it=>{const s=normTxt((it.nombre||'')+' '+(it.ref||'')+' '+(it.barcode||''));return words.every(w=>s.includes(w));});
   }
+  return lista;
+}
+function rkFiltrados(){
+  let lista=rkBase();
+  if(rkState.ocultarMuertos)lista=lista.filter(p=>!_rkEsMuerto(p));
+  if(rkState.vista==='pend')lista=lista.filter(p=>!_rkContados.has(p.ref));
+  else if(rkState.vista==='cont')lista=lista.filter(p=>_rkContados.has(p.ref));
   const dir=rkState.dir;
   if(rkState.sort==='stock'){
     lista=lista.slice().sort((a,b)=>{const sa=a.stock==null?-1:a.stock,sb=b.stock==null?-1:b.stock;return (sa-sb)*dir;});
@@ -9064,7 +9125,44 @@ function rkFiltrados(){
   }
   return lista;
 }
-const RK_LIMITE=150; // evita renderizar miles de filas de una — pide categoría o búsqueda para acotar
+const RK_LIMITE=150; // evita renderizar miles de filas de una vez
+function _rkPack(p){const f=Number(p.fmt)||1;return f>1?{f,w:(p.word==='caja'?'caja':(p.word==='bandeja'?'band.':'disp'))}:null;}
+function _rkSistemaTxt(p){
+  if(p.stock==null)return 'sin control';
+  const pk=_rkPack(p);
+  if(!pk||p.stock<pk.f)return fmt1(p.stock);
+  const n=Math.floor(p.stock/pk.f),r=Math.round((p.stock-n*pk.f)*10)/10;
+  return fmt1(p.stock)+' ('+n+' '+pk.w+(r?' + '+fmt1(r):'')+')';
+}
+function _rkFilaHTML(p,esFoco){
+  const pk=_rkPack(p);
+  const campo=pk
+    ? `<div class="rk-cnt">
+         <input type="number" inputmode="numeric" enterkeyhint="next" data-rk-pack="${p.ref}" placeholder="0" aria-label="${pk.w}">
+         <span class="rk-x">${pk.w}<br>×${pk.f}</span>
+         <span style="color:var(--muted)">+</span>
+         <input type="number" step="any" inputmode="decimal" enterkeyhint="next" data-rk-suelt="${p.ref}" placeholder="0" aria-label="sueltas">
+       </div>`
+    : `<div class="rk-cnt"><input type="number" step="any" inputmode="decimal" enterkeyhint="next" data-rk-suelt="${p.ref}" placeholder="${p.stock==null?'—':fmt1(p.stock)}" style="width:76px"></div>`;
+  return `<div class="sm-row${esFoco?' rk-foco':''}" data-rk-ref="${p.ref}" data-rk-f="${pk?pk.f:1}">
+      ${cartThumbHtml(p).replace('oline-thumb','oline-thumb rk-thumb')}
+      <div class="sm-info">
+        <div class="nom">${p.nombre}${_rkContados.has(p.ref)?' <span class="rk-ok" style="font-size:12px;font-weight:700;color:var(--verde);background:#E3F0DD;border-radius:10px;padding:2px 8px;white-space:nowrap">✓ Contado</span>':''}</div>
+        <div class="meta">sistema: ${_rkSistemaTxt(p)}${p.barcode?' · '+p.barcode:''}</div>
+      </div>
+      <div class="rk-der">${campo}<div class="rk-tot"></div></div>
+      <button type="button" class="mc-dr-eliminar" data-rk-eliminar="${p.ref}" data-id="${p.id||''}" title="Eliminar producto"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
+    </div>`;
+}
+function _rkTotalFila(row){
+  const f=Number(row.dataset.rkF)||1;
+  const a=row.querySelector('input[data-rk-pack]'),b=row.querySelector('input[data-rk-suelt]');
+  const va=a?a.value.trim():'',vb=b?b.value.trim():'';
+  if(va===''&&vb==='')return null;
+  const na=va===''?0:Number(va),nb=vb===''?0:Number(vb);
+  if(isNaN(na)||isNaN(nb)||na<0||nb<0)return NaN;
+  return Math.round((na*f+nb)*100)/100;
+}
 function rkRender(){
   const box=document.getElementById('rk-list');
   document.querySelectorAll('#rk-head .rk-hcol').forEach(b=>{
@@ -9073,41 +9171,61 @@ function rkRender(){
     b.querySelector('.ar').textContent=on?(rkState.dir===1?'▲':'▼'):'▲▼';
   });
   const cat=rkState.cat,q=rkState.search;
+  const hay=!!(cat||q);
+  rkActualizarAvance(null,hay);
   const lista=rkFiltrados();
-  rkActualizarAvance(lista,!!(cat||q));
   document.getElementById('rk-lbl').textContent=lista.length+' producto'+(lista.length===1?'':'s');
   document.getElementById('rk-val').textContent=cat?cat:(q?'búsqueda':'elige categoría o busca');
-  if(!cat && !q){
-    box.innerHTML='<div class="vc-empty">Elige una categoría o escribe/escanea para buscar — son '+lista.length+' productos en total, muy largo para listar todos a la vez.</div>';
+  if(!hay){
+    box.innerHTML='<div class="vc-empty">Elige un proveedor o escribe/escanea para buscar.</div>';
     return;
   }
-  if(!lista.length){box.innerHTML='<div class="vc-empty estado-vacio">Sin coincidencias.</div>';return;}
-  const truncado=lista.length>RK_LIMITE;
-  const visibles=lista.slice(0,RK_LIMITE);
-  box.innerHTML=(truncado?'<div class="vc-empty" style="padding:8px 0">Mostrando los primeros '+RK_LIMITE+' de '+lista.length+' — afina la búsqueda para ver el resto.</div>':'')+
-    visibles.map(p=>{
-    const stockTxt=p.stock==null?'sin control':fmt1(p.stock);
-    const sinControl=p.stock==null&&!p.track;
-    const campo=sinControl
-      ? `<button class="rk-activar" data-rk-activar="${p.ref}" style="padding:8px 10px;border-radius:2px;border:1.5px solid var(--azul);background:var(--azul-bg);color:var(--azul);font-weight:700;font-size:12px;cursor:pointer;white-space:nowrap"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 7.5-2"/></svg> Activar inventario</button>`
-      : `<input type="number" step="any" inputmode="decimal" placeholder="${p.stock==null?'—':fmt1(p.stock)}"
-          data-rk-input="${p.ref}"
-          style="width:76px;padding:8px;border-radius:2px;border:1px solid var(--borde);text-align:center;font-size:16px">`;
-    return `<div class="sm-row" data-rk-ref="${p.ref}">
-      <div class="sm-info">
-        <div class="nom">${p.nombre}${_rkContados.has(p.ref)?' <span style="font-size:12px;font-weight:700;color:var(--verde);background:#E3F0DD;border-radius:10px;padding:2px 8px;white-space:nowrap">✓ Contado</span>':''}</div>
-        <div class="meta">REF ${p.ref} · ${p.prov} · sistema: ${stockTxt}${p.barcode?' · '+p.barcode:''}</div>
-      </div>
-      ${campo}
-      <button type="button" class="mc-dr-eliminar" data-rk-eliminar="${p.ref}" data-id="${p.id||''}" title="Eliminar producto"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
-    </div>`;
-  }).join('');
-  box.querySelectorAll('input[data-rk-input]').forEach(inp=>{
-    inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();inp.blur();}});
-    inp.addEventListener('blur',()=>rkGuardarFila(inp));
-  });
-  box.querySelectorAll('button[data-rk-activar]').forEach(btn=>{
-    btn.addEventListener('click',()=>rkActivarInventario(btn));
+  const base=rkBase();
+  const muertos=base.filter(_rkEsMuerto).length;
+  const vivos=base.filter(p=>!(rkState.ocultarMuertos&&_rkEsMuerto(p)));
+  const nCont=vivos.filter(p=>_rkContados.has(p.ref)).length;
+  const chip=(v,t)=>`<button type="button" class="rk-chip${rkState.vista===v?' on':''}" data-rk-vista="${v}">${t}</button>`;
+  let html='';
+  if(rkState.foco){
+    const f=(DB.items||[]).find(x=>x.ref===rkState.foco);
+    html+=`<button type="button" class="rk-volver" id="rk-volver">← Volver a ${cat||'la lista'}</button>`;
+    if(f)html+=_rkFilaHTML(f,true);
+  }else{
+    html+=`<div class="rk-chips">${chip('pend','Pendientes ('+(vivos.length-nCont)+')')}${chip('cont','Contados ('+nCont+')')}${chip('todos','Todos')}</div>`;
+    if(muertos)html+=`<div class="rk-aviso">${rkState.ocultarMuertos?muertos+' sin venta en 30 días y stock 0 ocultos':'Mostrando '+muertos+' sin venta en 30 días y stock 0'}<button type="button" id="rk-muertos">${rkState.ocultarMuertos?'Mostrar':'Ocultar'}</button></div>`;
+    if(!lista.length){
+      html+='<div class="vc-empty estado-vacio">'+(rkState.vista==='pend'&&vivos.length?'¡Listo! No quedan productos por contar.':'Sin coincidencias.')+'</div>';
+    }else{
+      const truncado=lista.length>RK_LIMITE;
+      if(truncado)html+='<div class="vc-empty" style="padding:8px 0">Mostrando los primeros '+RK_LIMITE+' de '+lista.length+' — afina la búsqueda para ver el resto.</div>';
+      html+=lista.slice(0,RK_LIMITE).map(p=>_rkFilaHTML(p,false)).join('');
+    }
+  }
+  box.innerHTML=html;
+  const v=document.getElementById('rk-volver');if(v)v.onclick=rkVolver;
+  const m=document.getElementById('rk-muertos');if(m)m.onclick=()=>{rkState.ocultarMuertos=!rkState.ocultarMuertos;rkRender();};
+  box.querySelectorAll('[data-rk-vista]').forEach(b=>b.onclick=()=>{rkState.vista=b.dataset.rkVista;rkRender();});
+  box.querySelectorAll('.sm-row[data-rk-ref]').forEach(row=>{
+    const ins=[...row.querySelectorAll('input')];
+    const tot=row.querySelector('.rk-tot');
+    ins.forEach((inp,i)=>{
+      inp.addEventListener('input',()=>{
+        if(!row.querySelector('input[data-rk-pack]'))return;
+        const t=_rkTotalFila(row);tot.textContent=(t==null||isNaN(t))?'':'= '+fmt1(t)+' u';
+      });
+      inp.addEventListener('keydown',e=>{
+        if(e.key!=='Enter')return;
+        e.preventDefault();
+        if(i<ins.length-1){ins[i+1].focus();return;}
+        // al siguiente producto (el foco que sale de esta fila dispara el guardado)
+        let sig=row.nextElementSibling;while(sig&&!sig.querySelector('input'))sig=sig.nextElementSibling;
+        const f=sig&&sig.querySelector('input');
+        if(f)f.focus();else inp.blur();
+      });
+    });
+    row.addEventListener('focusout',()=>{
+      setTimeout(()=>{if(!row.contains(document.activeElement))rkGuardarFila(row);},0);
+    });
   });
   box.querySelectorAll('button[data-rk-eliminar]').forEach(btn=>{
     btn.addEventListener('click',ev=>{
@@ -9173,32 +9291,44 @@ async function rkActivarInventario(btn){
     btn.disabled=false;btn.textContent=txtOriginal;
   }
 }
-async function rkGuardarFila(inp){
-  const ref=inp.dataset.rkInput;
-  const val=inp.value.trim();
-  if(val==='')return; // no tocó nada, no manda petición
-  const nuevo=Number(val);
-  if(isNaN(nuevo)||nuevo<0){sonidoError();showToast('Cantidad inválida');inp.value='';return;}
-  const row=inp.closest('.sm-row');
-  inp.disabled=true;
+async function rkGuardarFila(row){
+  if(!row||row.dataset.rkGuardando==='1')return;
+  const ref=row.dataset.rkRef;
+  const nuevo=_rkTotalFila(row);
+  if(nuevo==null)return; // no tocó nada, no manda petición
+  if(isNaN(nuevo)){sonidoError();showToast('Cantidad inválida');row.querySelectorAll('input').forEach(i=>i.value='');row.querySelector('.rk-tot').textContent='';return;}
+  const ins=[...row.querySelectorAll('input')];
+  row.dataset.rkGuardando='1';ins.forEach(i=>i.disabled=true);
   try{
+    // ajustar_stock también activa el control de inventario si el producto no lo tenía
     const res=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'ajustar_stock',payload:{sku:ref,stockNuevo:nuevo,responsable:''}})});
     const j=await res.json();
     if(j&&j.ok){
       const it=DB.items.find(x=>x.ref===ref);
       if(it){it.stock=j.stockNuevo!=null?j.stockNuevo:nuevo;if(j.trackHabilitado)it.track=true;}
       persist();
-      inp.value='';
-      inp.placeholder=fmt1(nuevo);
-      if(row){row.classList.add('flash-update');setTimeout(()=>row.classList.remove('flash-update'),900);}
-      _rkContados.add(ref);
+      _rkContados.add(ref);_rkGuardarContados();
       if(j.avisoStock){sonidoError();showToast(j.avisoStock);}
       else{sonidoGuardado();showToast((j.trackHabilitado?'Seguimiento activado · ':'')+(it?it.nombre:ref)+' → '+fmt1(nuevo));}
-      try{
-        const nom=row&&row.querySelector('.nom');
+      if(rkState.foco===ref){rkVolver();return;}
+      row.classList.add('flash-update');
+      if(rkState.vista==='pend'){
+        setTimeout(()=>{row.remove();rkActualizarAvance(null,true);
+          const chips=document.querySelector('#rk-list .rk-chips');
+          if(chips){const vivos=rkBase().filter(p=>!(rkState.ocultarMuertos&&_rkEsMuerto(p)));const n=vivos.filter(p=>_rkContados.has(p.ref)).length;
+            const b1=chips.querySelector('[data-rk-vista="pend"]'),b2=chips.querySelector('[data-rk-vista="cont"]');
+            if(b1)b1.textContent='Pendientes ('+(vivos.length-n)+')';if(b2)b2.textContent='Contados ('+n+')';}
+          document.getElementById('rk-lbl').textContent=document.querySelectorAll('#rk-list .sm-row').length+' productos';
+        },500);
+      }else{
+        ins.forEach(i=>{i.value='';});
+        const tot=row.querySelector('.rk-tot');if(tot)tot.textContent='';
+        const meta=row.querySelector('.meta');if(meta&&it)meta.textContent='sistema: '+_rkSistemaTxt(it)+(it.barcode?' · '+it.barcode:'');
+        const nom=row.querySelector('.nom');
         if(nom&&!nom.querySelector('.rk-ok'))nom.insertAdjacentHTML('beforeend',' <span class="rk-ok" style="font-size:12px;font-weight:700;color:var(--verde);background:#E3F0DD;border-radius:10px;padding:2px 8px;white-space:nowrap">✓ Contado</span>');
-        rkActualizarAvance(rkFiltrados(),!!(rkState.cat||rkState.search));
-      }catch(e){}
+        setTimeout(()=>row.classList.remove('flash-update'),900);
+        rkActualizarAvance(null,true);
+      }
     }else{
       sonidoError();
       showToast('Error: '+(j&&j.error?j.error:'no se pudo guardar el stock'));
@@ -9207,7 +9337,7 @@ async function rkGuardarFila(inp){
     sonidoError();
     showToast('Error de conexión: no se pudo guardar el stock');
   }finally{
-    inp.disabled=false;
+    row.dataset.rkGuardando='';ins.forEach(i=>i.disabled=false);
   }
 }
 
