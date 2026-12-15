@@ -6007,7 +6007,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-15.8';
+const APP_VERSION='2026-12-15.9';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9288,7 +9288,7 @@ function rkRender(){
     html+=`<div class="rk-chips">${chip('pend','Pendientes ('+(vivos.length-nCont)+')')}${chip('cont',(_rkEnBodega()?'En bodega (':'Contados (')+nCont+')')}${chip('todos','Todos')}</div>`;
     if(muertos)html+=`<div class="rk-aviso">${rkState.ocultarMuertos?muertos+' sin venta en 30 días y stock 0 ocultos':'Mostrando '+muertos+' sin venta en 30 días y stock 0'}<button type="button" id="rk-muertos">${rkState.ocultarMuertos?'Mostrar':'Ocultar'}</button></div>`;
     if(!lista.length){
-      html+='<div class="vc-empty estado-vacio">'+(rkState.vista==='pend'&&vivos.length?'¡Listo! No quedan productos por contar.':'Sin coincidencias.')+'</div>';
+      html+='<div class="vc-empty estado-vacio">'+(rkState.vista==='pend'&&vivos.length?'¡Listo! No quedan productos por contar.':(rkState.vista==='cont'?(_rkEnBodega()?'Aún no cuentas nada en bodega hoy. Escribe disp + sueltas en Pendientes.':'Aún no guardas conteos hoy. Escribe disp + sueltas en Pendientes y aparecen aquí, el último arriba.'):'Sin coincidencias.'))+'</div>';
     }else{
       const truncado=lista.length>RK_LIMITE;
       if(truncado)html+='<div class="vc-empty" style="padding:8px 0">Mostrando los primeros '+RK_LIMITE+' de '+lista.length+' — afina la búsqueda para ver el resto.</div>';
