@@ -6007,7 +6007,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-15.11';
+const APP_VERSION='2026-12-15.12';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9031,6 +9031,8 @@ async function _rkTraerContadosServidor(){
     if(ov&&!ov.classList.contains('hidden')&&!(a&&a.closest&&a.closest('#rk-list')))rkRender(); // no redibuja si estás escribiendo
   }catch(e){}
 }
+// Mientras Reconteo está abierto y visible, trae cada 1 minuto lo contado en otros celulares.
+setInterval(()=>{const ov=document.getElementById('rk-ov');if(ov&&!ov.classList.contains('hidden')&&document.visibilityState==='visible')_rkTraerContadosServidor();},60000);
 function _rkHora(t){const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');}
 function _rkVerHoy(){rkState.cat='';rkState.search='';rkState.foco=null;rkState.hoyTodos=true;rkState.vista='cont';rkState.lugar='sala';_rkGuardarBodega();
   const inp=document.getElementById('rk-all');if(inp)inp.value='';document.getElementById('rk-x').classList.add('on');rkRender();}
@@ -9347,7 +9349,7 @@ function rkRender(){
   box.innerHTML=html;
   const v=document.getElementById('rk-volver');if(v)v.onclick=rkVolver;
   const m=document.getElementById('rk-muertos');if(m)m.onclick=()=>{rkState.ocultarMuertos=!rkState.ocultarMuertos;rkRender();};
-  box.querySelectorAll('[data-rk-vista]').forEach(b=>b.onclick=()=>{rkState.vista=b.dataset.rkVista;rkRender();});
+  box.querySelectorAll('[data-rk-vista]').forEach(b=>b.onclick=()=>{rkState.vista=b.dataset.rkVista;rkRender();if(rkState.vista==='cont')_rkTraerContadosServidor();});
   box.querySelectorAll('[data-rk-lugar]').forEach(b=>b.onclick=()=>{rkState.lugar=b.dataset.rkLugar;rkState.vista='pend';_rkGuardarBodega();rkRender();});
   const tb=document.getElementById('rk-terminar');if(tb)tb.onclick=rkTerminar;
   box.querySelectorAll('.sm-row[data-rk-ref]').forEach(row=>{
