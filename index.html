@@ -1341,6 +1341,9 @@ html.modo-bliss #prov-all{font-size:16px}
 #rk-ov.rk-plegado #rk-sync,#rk-ov.rk-plegado #rk-combo,#rk-ov.rk-plegado #rk-head,#rk-ov.rk-plegado #rk-ctrl{display:none}
 #rk-ov.rk-teclado .rk-top,#rk-ov.rk-plegado .rk-top{padding:4px 0}
 #rk-ov.rk-teclado #rk-avance,#rk-ov.rk-plegado #rk-avance{margin-bottom:0}
+/* Con el teclado abierto en Reconteo, el aviso "producto → N" sube a la franja del avance (una línea) y no tapa la lista */
+html:has(#rk-ov.rk-teclado:not(.hidden)) .toast{top:calc(2px + env(safe-area-inset-top));bottom:auto;transform:translateX(-50%) translateY(-80px);padding:5px 14px;font-size:13px;width:max-content;max-width:94vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:14px}
+html:has(#rk-ov.rk-teclado:not(.hidden)) .toast.show{transform:translateX(-50%) translateY(0)}
 #rk-plegar{background:none;border:1px solid var(--line);border-radius:14px;padding:2px 10px;margin-left:8px;font-size:12px;font-weight:700;color:var(--azul);cursor:pointer;min-height:28px}
 .prod-ref{font-size:12px;color:var(--muted);}
 .prod-meta{font-size:12px;color:var(--ink2);font-weight:500;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -6016,7 +6019,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-16.2';
+const APP_VERSION='2026-12-16.3';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
