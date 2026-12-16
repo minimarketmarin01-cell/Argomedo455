@@ -261,7 +261,61 @@ h1,h2,h3{font-family:'Roboto',system-ui,sans-serif}
 <script>
 // Las funciones de Supabase corren junto a la base de datos (São Paulo). Sin esto, desde algunos lugares la petición cae en una
 // región de EE. UU. y el catálogo tarda 5-10 s en vez de ~1 s. Se agrega a toda llamada hacia Supabase, sin tocar el resto del código.
-(function(){var o=window.fetch;window.fetch=function(u,i){try{if(typeof u==='string'&&u.indexOf('znywepjclzhgkctzrjxb.supabase.co/functions/v1/')>-1&&u.indexOf('forceFunctionRegion')<0)u+=(u.indexOf('?')<0?'?':'&')+'forceFunctionRegion=sa-east-1';}catch(e){}return o.call(this,u,i);};})();
+(function(){
+  // Llamadas a las funciones de la tienda en Supabase:
+  //  - se agrega ?forceFunctionRegion=sa-east-1 (la función corre junto a la base, en São Paulo);
+  //  - se agrega la clave de acceso de la tienda (&acceso=...), guardada solo en este equipo.
+  // Si el servidor responde que falta la clave (401 con acceso:"requerido"), se pide una vez y se reintenta.
+  var o=window.fetch, K='clave_acceso_tienda', pidiendo=null, fallo=false;
+  var FN='znywepjclzhgkctzrjxb.supabase.co/functions/v1/';
+  function tienda(u){return typeof u==='string'&&(/functions\/v1\/(marin-api|argomedo-api|rossy-api)\b/.test(u)||/\/\/(marin376-api|argomedo455)\.minimarketmarin01\.workers\.dev/.test(u));}
+  function leer(){try{return localStorage.getItem(K)||'';}catch(e){return '';}}
+  function armar(u){
+    if(u.indexOf(FN)>-1&&u.indexOf('forceFunctionRegion')<0)u+=(u.indexOf('?')<0?'?':'&')+'forceFunctionRegion=sa-east-1';
+    var c=leer(); if(c&&tienda(u))u+=(u.indexOf('?')<0?'?':'&')+'acceso='+encodeURIComponent(c);
+    return u;
+  }
+  function pedirClave(){
+    if(pidiendo)return pidiendo;
+    pidiendo=new Promise(function(listo){
+      function mostrar(){
+        var f=document.createElement('div');
+        f.setAttribute('role','dialog');f.setAttribute('aria-modal','true');f.setAttribute('aria-labelledby','ca-tit');
+        f.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px;font-family:inherit';
+        f.innerHTML='<form style="background:#fff;color:#222;border-radius:16px;padding:20px;width:100%;max-width:340px;box-shadow:0 8px 32px rgba(0,0,0,.3)">'
+          +'<div id="ca-tit" style="font-size:18px;font-weight:500;margin-bottom:6px">Clave de acceso</div>'
+          +'<div style="font-size:14px;color:#555;line-height:1.4;margin-bottom:14px">'+(fallo?'<b style="color:#C62828">La clave no es correcta.</b> ':'')+'Escribe la clave de la tienda. Se pide una sola vez en este equipo.</div>'
+          +'<input type="password" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Clave de acceso" style="width:100%;box-sizing:border-box;font-size:16px;height:48px;padding:0 12px;border:1px solid #bbb;border-radius:10px;margin-bottom:16px">'
+          +'<div style="display:flex;gap:10px;justify-content:flex-end">'
+          +'<button type="button" data-x style="min-height:44px;padding:0 16px;font-size:15px;border:0;background:none;color:#555;border-radius:10px">Cancelar</button>'
+          +'<button type="submit" style="min-height:44px;padding:0 20px;font-size:15px;font-weight:500;border:0;border-radius:10px;color:#fff;background:var(--azul,var(--accent,#333))">Entrar</button>'
+          +'</div></form>';
+        document.body.appendChild(f);
+        var inp=f.querySelector('input'); setTimeout(function(){inp.focus();},50);
+        function cerrar(v){f.remove();pidiendo=null;listo(v);}
+        f.querySelector('[data-x]').onclick=function(){cerrar(false);};
+        f.querySelector('form').onsubmit=function(ev){ev.preventDefault();var v=inp.value.trim();if(!v){inp.focus();return;}try{localStorage.setItem(K,v);}catch(e){}cerrar(true);};
+      }
+      if(document.body)mostrar();else document.addEventListener('DOMContentLoaded',mostrar);
+    });
+    return pidiendo;
+  }
+  function esFaltaClave(r){
+    if(r.status!==401)return Promise.resolve(false);
+    return r.clone().json().then(function(j){return !!j&&j.acceso==='requerido';},function(){return false;});
+  }
+  window.fetch=function(u,i){
+    var self=this;
+    try{ if(typeof u!=='string'||(u.indexOf(FN)<0&&!tienda(u))) return o.call(self,u,i); }catch(e){ return o.call(self,u,i); }
+    return o.call(self,armar(u),i).then(function(r){
+      return esFaltaClave(r).then(function(falta){
+        if(!falta)return r;
+        fallo=!!leer(); try{localStorage.removeItem(K);}catch(e){}
+        return pedirClave().then(function(ok){ return ok?o.call(self,armar(u),i):r; });
+      });
+    });
+  };
+})();
 </script>
 <script>
 const SYNC_URL='https://znywepjclzhgkctzrjxb.supabase.co/functions/v1/argomedo-api'; // Argomedo corre en Supabase
