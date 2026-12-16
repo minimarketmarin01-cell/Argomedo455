@@ -2673,6 +2673,43 @@ html:not(.vista-filas) .tbl-scroll{overflow-x:hidden}
 .bottom-nav .bn-item.active .ic{background:color-mix(in srgb,var(--wa) 22%,#fff)}
 .bottom-nav .bn-item:active{background:rgba(0,0,0,.06)!important}
 .bottom-nav .bn-badge{right:calc(50% - 26px)!important;top:2px!important;font-size:11px!important;min-width:16px!important;height:16px!important}
+/* ===== Carrito compacto (Pedidos → Carrito del pedido). Solo estilo: misma estructura, mismos eventos. =====
+   Fila: [miniatura 28] [nombre + costo · stock] [− cant +  / unidad] [🗑 / ⚙]. Panel de abajo más bajo. */
+#tab-carrito .order-head{padding:10px 14px!important}
+#tab-carrito .order-head .t{font-size:18px!important;line-height:1.2}
+#tab-carrito .order-head .s{font-size:12px!important;margin-top:1px!important;color:var(--muted)!important}
+#tab-carrito .order-body{padding:4px 12px!important}
+#order-body .oline{display:grid!important;grid-template-columns:28px minmax(0,1fr) auto 32px;grid-template-areas:"th info qty del" "th info qty gear";column-gap:8px;row-gap:2px;align-items:center;padding:8px 0!important}
+#order-body .oline .oline-thumb{grid-area:th;align-self:start;width:28px!important;height:28px!important;flex:none!important;margin-top:2px;border-radius:6px}
+#order-body .oline .oline-thumb.sin-img{background:none;border:1px dashed var(--line)}
+#order-body .oline .on-wrap{grid-area:info;min-width:0}
+#order-body .oline .on{font-size:14px!important;line-height:1.25}
+#order-body .oline .oline-sub{font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#order-body .osub-nc{color:var(--muted);font-style:italic}
+#order-body .osub-neg{color:var(--rojo,#C62828);background:#FDECEA;font-weight:700;border-radius:8px;padding:0 5px}
+#order-body .oline .qcell{grid-area:qty;display:flex!important;flex-direction:column!important;align-items:center!important;gap:2px!important;flex:none!important;min-width:0}
+#order-body .qstep{border-width:1px}
+#order-body .qbtn{width:36px!important;height:38px!important;font-size:18px!important}
+#order-body .qty-in{width:42px!important;height:38px!important;font-size:17px!important;font-weight:700}
+#order-body .qstep.has .qty-in{color:var(--action,#1565C0)}
+#order-body .oline .qcell .qword{font-size:11px!important;max-width:114px;white-space:nowrap!important;overflow:hidden;text-overflow:ellipsis;text-align:center!important;line-height:1.2}
+#order-body .oline .odel{grid-area:del;width:32px;height:32px;background:none!important;color:var(--muted)!important;justify-self:end}
+#order-body .oline .odel:active{background:#FDECEA!important;color:var(--rojo,#C62828)!important}
+#order-body .oline [data-mp-cart]{grid-area:gear;justify-self:end;width:32px!important;height:32px!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;background:none!important;border:none!important;box-shadow:none!important;color:var(--muted)!important;opacity:.8}
+#order-body .oline .oline-mp{grid-column:1/-1}
+#order-body .oline-cambio-only{grid-template-areas:"th info info info"}
+#tab-carrito .order-foot{padding:6px 12px 8px!important}
+#tab-carrito .order-row-main{gap:6px 0!important}
+#tab-carrito .tot-compact{display:flex!important;flex-direction:row!important;align-items:baseline;gap:6px}
+#tab-carrito .tot-compact .l{font-size:12px!important}
+#tab-carrito .tot-compact .v{font-size:20px!important}
+#tab-carrito #btn-resugerir,#tab-carrito #btn-clear{flex-direction:row!important;gap:4px;height:36px;min-height:36px}
+#tab-carrito #btn-resugerir svg,#tab-carrito #btn-clear svg{width:18px!important;height:18px!important;flex:none}
+#tab-carrito #btn-guardar-carrito,#tab-carrito #btn-copy{height:46px!important}
+#tab-carrito .cart-extras{margin-top:8px}
+#tab-carrito .cart-extras .scale-head{padding:6px 10px}
+#tab-carrito .cart-extras .scale-head>div{display:flex;align-items:center;gap:8px}
+#tab-carrito .cart-extras .scale-head .s{margin:0!important;background:var(--line);color:var(--ink);border-radius:10px;padding:0 7px;font-weight:700;min-width:20px;text-align:center}
 </style>
 </head>
 <body>
@@ -5603,7 +5640,11 @@ const CART_COSTO_UNIT=new Set();
 function cartSubHtml(it,q,cost,provTag){
   const unit=CART_COSTO_UNIT.has(it.ref);
   const txt=unit?(peso(q>0?cost/q:0)+' c/u'):peso(cost);
-  return (provTag||'')+txt+(it.fmt>1?' · '+q+' u':'')+(it.stock!=null?' · STK: '+it.stock:'');
+  // Sin costo cargado no se muestra "$0" como si fuera un valor real; stock negativo va marcado en rojo.
+  const sinCosto=!(cost>0);
+  const costoTxt=sinCosto?'<span class="osub-nc">Sin costo</span>':txt;
+  const stk=it.stock==null?'':(it.stock<0?' · <span class="osub-neg">STK '+it.stock+'</span>':' · STK '+it.stock);
+  return (provTag||'')+costoTxt+(it.fmt>1?' · '+q+' u':'')+stk;
 }
 function cartApplyQty(ref,newPacks){
   const it=DB.items.find(i=>i.ref===ref);
@@ -5649,7 +5690,7 @@ function mpCartGearHTML(ref){
   return mpToggleHTML(ref).replace(/onclick="[^"]*"/,'data-mp-cart="'+ref+'"');
 }
 function cartThumbHtml(it){
-  return '<span class="oline-thumb">'+(it&&it.imagen?'<img src="'+String(it.imagen).replace(/"/g,'&quot;')+'" loading="lazy" alt="" onerror="this.remove()">':'')+'</span>';
+  return '<span class="oline-thumb'+(it&&it.imagen?'':' sin-img')+'">'+(it&&it.imagen?'<img src="'+String(it.imagen).replace(/"/g,'&quot;')+'" loading="lazy" alt="" onerror="this.remove()">':'')+'</span>';
 }
 function renderOrder(){
   const lines=currentOrderVisible();
@@ -5832,7 +5873,7 @@ function cgFechaTxt(iso){
 function cgRenderLista(){
   const arr=cgCargarTodos();
   const sub=document.getElementById('cg-sub');
-  if(sub)sub.textContent=arr.length?(arr.length+' guardado'+(arr.length===1?'':'s')):'ninguno todavía';
+  if(sub){sub.textContent=String(arr.length);sub.title=arr.length?(arr.length+' guardado'+(arr.length===1?'':'s')):'ninguno todavía';}
   const box=document.getElementById('cg-body');
   if(!box)return;
   if(!arr.length){box.innerHTML='<div class="vc-empty">No hay carritos guardados todavía. Toca "Guardar carrito" arriba para dejar un borrador sin confirmar el pedido.</div>';return;}
@@ -6019,7 +6060,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-16.4';
+const APP_VERSION='2026-12-16.5';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
