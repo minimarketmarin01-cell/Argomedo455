@@ -846,6 +846,7 @@ html.carrito-fijo #rc-ov .mm-sections{
 .hm-badge.liquidado{background:var(--verde-bg);color:var(--verde)}
 .hm-badge.vencido{background:var(--gold-bg);color:var(--gold)}
 .hm-badge.dañado,.hm-badge.robo{background:var(--rojo-bg);color:var(--rojo)}
+.in-sin-inv{font-size:12px;font-weight:600;color:#b45309;margin:2px 0 4px}
 .hm-badge.consumo_interno,.hm-badge.otro{background:var(--gris-bg);color:var(--muted)}
 .hm-badge.cambio_proveedor{background:var(--azul-bg);color:var(--azul)}
 .hm-fix{background:none;border:1px solid var(--line);border-radius:var(--r-sm);padding:2px 8px;font-size:12px;font-weight:700;color:var(--muted);cursor:pointer;margin-left:4px}
@@ -6060,7 +6061,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-16.5';
+const APP_VERSION='2026-12-16.6';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -12410,6 +12411,28 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 // para todo el lote, cada producto tiene su propia cantidad y costo.
 const mmState={motivo:null,resp:null};
 let mmCart=[]; // {ref,nombre,prov,peso,coste,cantidad,costoManual,origen,lote,vencFilaIndex}
+// Escáner de código de barras USB/Bluetooth: si el texto es un código COMPLETO que coincide con UN solo
+// producto (código de barras o REF exacto), se agrega solo. 180 ms de espera para no cortar un código
+// largo mientras el escáner todavía teclea; con Enter se agrega al instante. (Igual que Marín 376.)
+function codigoExactoUnico(q){
+  const t=String(q||'').trim();
+  if(!/^\d{6,}$/.test(t))return null;
+  const sin0=x=>String(x||'').replace(/^0+/,'');
+  const m=(DB.items||[]).filter(i=>String(i.barcode||'')===t||String(i.ref||'')===t||(i.barcode&&sin0(i.barcode)===sin0(t)));
+  return m.length===1?m[0]:null;
+}
+function wireAutoAgregarPorCodigo(inputId,addFn,yaEnCarrito){
+  const inp=document.getElementById(inputId);if(!inp)return;
+  let t=null;
+  const intentar=()=>{
+    const it=codigoExactoUnico(inp.value);
+    if(!it)return false;
+    if(yaEnCarrito(it.ref)){inp.value='';showToast('Ya está en el carrito');return true;}
+    addFn(it.ref);return true;
+  };
+  inp.addEventListener('input',()=>{clearTimeout(t);const v=inp.value;t=setTimeout(()=>{if(inp.value===v)intentar();},180);});
+  inp.addEventListener('keydown',e=>{if(e.key==='Enter'){clearTimeout(t);if(intentar())e.preventDefault();}});
+}
 function mmFindItems(q){
   q=normTxt(q).trim();
   if(!q)return [];
@@ -12550,6 +12573,7 @@ document.getElementById('mm-scan').onclick=()=>{
     if(list.length===1)mmAdd(list[0].ref); else {document.getElementById('mm-search').value=code;mmRenderResults(list);}
   }, openMerma.bind(null,true));          // si cancela el escaneo, reabre el panel igual
 };
+wireAutoAgregarPorCodigo('mm-search',ref=>mmAdd(ref),ref=>mmCart.some(c=>c.ref===ref));
 document.getElementById('mm-mic').onclick=()=>voiceSearch(document.getElementById('mm-mic'),text=>{
   document.getElementById('mm-search').value=text;
   mmRenderResults(mmFindItems(text).filter(it=>!mmCart.some(c=>c.ref===it.ref)));
@@ -15070,7 +15094,11 @@ function inGuardarBorrador(){
   clearTimeout(_inDraftT);
   _inDraftT=setTimeout(()=>{
     try{
-      if(inCart.length)localStorage.setItem(IN_DRAFT_LS_KEY,JSON.stringify({inCart,inResp}));
+      // Solo se guarda ref+cantidad+costoManual: nombre/costo se vuelven a leer de DB.items al restaurar.
+      if(inCart.length)localStorage.setItem(IN_DRAFT_LS_KEY,JSON.stringify({
+        inCart:inCart.map(c=>({ref:c.ref,cantidad:c.cantidad,costoManual:c.costoManual})),
+        inResp
+      }));
       else localStorage.removeItem(IN_DRAFT_LS_KEY); // carrito vacío: nada que restaurar
     }catch(e){}
   },150);
@@ -15084,10 +15112,11 @@ function inAdd(ref){
   const it=(DB.items||[]).find(i=>i.ref===ref);
   if(!it)return;
   if(inCart.some(c=>c.ref===ref)){showToast('Ya está en el carrito');return;}
-  inCart.push({ref:it.ref,nombre:it.nombre,prov:it.prov,peso:!!it.peso,coste:it.coste,cantidad:it.peso?0.5:1,costoManual:''});
+  inCart.push({ref:it.ref,nombre:it.nombre,prov:it.prov,peso:!!it.peso,coste:it.coste,track:it.track!==false,cantidad:it.peso?0.5:1,costoManual:''});
   document.getElementById('in-search').value='';
   document.getElementById('in-results').innerHTML='';
   inRenderCart();
+  const bu=document.getElementById('in-search');if(bu)bu.focus();   // seguir escaneando uno tras otro
 }
 function inRemove(ref){inCart=inCart.filter(c=>c.ref!==ref);inRenderCart();}
 function inCostoUnit(c){return c.coste>0?c.coste:(Number(c.costoManual)||0);}
@@ -15099,8 +15128,9 @@ function inRenderCart(){
       const sinCosto=!(c.coste>0);
       return `
       <div class="in-cart-row" data-ref="${c.ref}">
-        <div class="fila-top"><span class="nom">${c.nombre}</span><button class="x" data-x="${c.ref}"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg></button></div>
+        <div class="fila-top"><span class="nom">${c.nombre}</span><button class="x" data-x="${c.ref}" aria-label="Quitar de la lista"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button></div>
         <div class="cat">${c.prov}${c.peso?' · kg':''}</div>
+        ${c.track===false?'<div class="in-sin-inv">Sin control de inventario: no se descontará del stock</div>':''}
         <div class="qtyrow">
           <button class="qbtn" data-menos="${c.ref}" type="button">−</button>
           <input inputmode="decimal" data-qty="${c.ref}" value="${c.cantidad}">
@@ -15134,7 +15164,7 @@ function inReset(){
   document.querySelectorAll('#in-resp button').forEach(b=>b.classList.remove('sel'));
   inRenderCart();
 }
-function openInsumos(){inReset();abrirModal('in-ov');}
+function openInsumos(){inReset();abrirModal('in-ov');setTimeout(()=>{const b=document.getElementById('in-search');if(b)b.focus();},150);}   // el cursor queda listo en el buscador (escáner USB)
 function closeInsumos(){cerrarModal('in-ov');}
 
 document.getElementById('btn-insumos').onclick=openInsumos;
@@ -15153,6 +15183,7 @@ document.getElementById('in-search').oninput=e=>{
   document.getElementById('in-results').innerHTML=list.map(it=>lvFilaBusqueda(it)).join('');
   document.querySelectorAll('#in-results [data-ref]').forEach(el=>el.onclick=()=>inAdd(el.dataset.ref));
 };
+wireAutoAgregarPorCodigo('in-search',ref=>inAdd(ref),ref=>inCart.some(c=>c.ref===ref));
 document.getElementById('in-scan').onclick=()=>{
   const reopen=()=>{document.getElementById('in-ov').classList.remove('hidden');};
   closeInsumos();
@@ -19486,7 +19517,15 @@ const REABRIR_MODULO={
   'cp-ov':()=>{try{cpReset();}catch(e){}abrirModal('cp-ov');try{cpCargarCatalogo();}catch(e){}},
   'in-ov':()=>{
     const d=inCargarBorrador();
-    if(d){inCart=d.inCart;inResp=d.inResp||null;}else{inCart=[];inResp=null;}
+    if(d){
+      // Reconstruye cada fila desde DB.items en vivo (igual que inAdd); descarta refs que ya no existen.
+      inCart=(d.inCart||[]).map(c=>{
+        const it=(DB.items||[]).find(i=>i.ref===c.ref);
+        if(!it)return null;
+        return{ref:it.ref,nombre:it.nombre,prov:it.prov,peso:!!it.peso,coste:it.coste,track:it.track!==false,cantidad:c.cantidad,costoManual:c.costoManual||''};
+      }).filter(Boolean);
+      inResp=d.inResp||null;
+    }else{inCart=[];inResp=null;}
     abrirModal('in-ov');
     inRenderCart();
     if(inResp)document.querySelectorAll('#in-resp button').forEach(b=>b.classList.toggle('sel',b.dataset.r===inResp));
