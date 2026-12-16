@@ -4431,7 +4431,7 @@ function sopMin(n){
   if(/(mantequilla|margarina)/.test(n)&&/125/.test(n))return 8;
   if(/quilque/.test(n))return 8;
   if(/queso crema/.test(n)&&/100/.test(n))return 8;
-  if(/zucaritas|chocokrispis/.test(n))return 8;
+  if(/zucaritas|choco ?krispis/.test(n))return 8;
   if(/quesillo/.test(n))return 5;
   if(/kefir|cultivada/.test(n))return 3;
   if(/bolsa/.test(n)&&/1\s?k/.test(n))return 2;
@@ -4886,7 +4886,7 @@ function currentItems(){
 // solo cuenta lo que el usuario escribió a mano o agregó con "🔄 Agregar sugeridos".
 function qOf(it,a){return (it.ref in state.edits)?state.edits[it.ref]:0;}
 function packsOf(it,u){return it.fmt>1?Math.round(u/it.fmt):u;}
-function plural(w,n){return w==='u'?'u':(n===1?w:w+'s');}
+function plural(w,n){return (w==='u'||w==='kg')?w:(n===1?w:w+'s');}
 function labelFor(it,b){return it.fmt>1?`${plural(it.word,b||2)} · ${(b||0)*it.fmt} u`:(multOf(it)>1?`de a ${multOf(it)} u`:'unidades');}
 function onQty(inp){const ref=inp.dataset.ref,fmt=+inp.dataset.fmt;let b=Math.max(0,parseInt(inp.value)||0);state.edits[ref]=b*fmt;const cell=inp.closest('.qcell');cell.querySelector('.qstep').classList.toggle('has',b>0);const it=DB.items.find(i=>i.ref===ref);const qw=cell.querySelector('.qword');if(qw&&it)qw.textContent=labelFor(it,b);
   // Aviso único por sesión: la primera vez que se toca la cantidad de un producto que ya
@@ -6019,7 +6019,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-16.3';
+const APP_VERSION='2026-12-16.4';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9321,7 +9321,7 @@ function rkFiltrados(){
   return lista;
 }
 const RK_LIMITE=150; // evita renderizar miles de filas de una vez
-function _rkPack(p){const f=Number(p.fmt)||1;return f>1?{f,w:(p.word==='caja'?'caja':(p.word==='bandeja'?'band.':'disp'))}:null;}
+function _rkPack(p){const f=Number(p.fmt)||1;return f>1?{f,w:(p.word==='caja'?'caja':(p.word==='bandeja'?'band.':(p.word==='kg'?'kg':'disp')))}:null;}
 function _rkSistemaTxt(p){
   if(p.stock==null)return 'sin control';
   const pk=_rkPack(p);
