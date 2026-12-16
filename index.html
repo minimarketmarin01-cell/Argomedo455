@@ -6008,7 +6008,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-15.20';
+const APP_VERSION='2026-12-16.1';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -18638,7 +18638,8 @@ function confirmarPedidoConCanal(canal){
     // Ordenado por tamaño (lo pidió el vendedor): grupos del más grande al más chico, retornables aparte.
     const ordenadas=[...lines].map(l=>({...l,_t:_waTam(l.nombre)})).sort((a,b)=>_waCmp(a._t,b._t)||b.q-a.q||a.nombre.localeCompare(b.nombre));
     let _grupo=null;
-    txt=`*Minimarket AZH SpA*\nRUT: 77.091.283-0\n\n*Proveedor: ${provNombre}*\nFecha: ${new Date().toLocaleDateString('es-CL')}\n\n`;
+    const _h=new Date().getHours(),_saludo=_h<12?'buenos días':_h<20?'buenas tardes':'buenas noches';
+    txt=`Hola, ${_saludo}. Por favor, quisiera solicitar:\n\n*Minimarket AZH SpA*\nRUT: 77.091.283-0\nFecha: ${new Date().toLocaleDateString('es-CL')}\n*Proveedor: ${provNombre}*\n\n`;
     ordenadas.forEach(l=>{
       const g=l._t?l._t.etq:'Otros';
       if(g!==_grupo){txt+=(_grupo===null?'':'\n')+'*'+g+'*\n';_grupo=g;}
