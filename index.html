@@ -6077,7 +6077,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-17.4';
+const APP_VERSION='2026-12-17.5';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -19890,6 +19890,127 @@ autoSyncIfStale();
       osc.connect(g);g.connect(ctx.destination);osc.start(t0);osc.stop(t0+0.05);
     }catch(e){/* sin audio: nunca debe estorbar al escribir */}
   },true);
+})();
+</script>
+<script>
+// ==== Barra inferior configurable (por celular) ====
+// Mantener apretado Inicio, Pedidos, Recepción o Merma abre una hoja para reemplazarlo por otra función
+// del menú Más (con buscador). "Más" queda fijo. Se guarda solo en este celular (localStorage 'bnCfg').
+(function(){
+  const SLOTS=['bn-inicio','bn-pedidos','bn-recepcion','bn-merma'];
+  const ORIG={'bn-inicio':'Inicio','bn-pedidos':'Pedidos','bn-recepcion':'Recepción','bn-merma':'Merma'};
+  const KEY='bnCfg';
+  const leer=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch(_){return {};}};
+  const guardar=c=>{try{localStorage.setItem(KEY,JSON.stringify(c));}catch(_){}};
+  const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  function svgDe(id){
+    const b=document.getElementById(id);if(!b)return '';
+    const s=b.querySelector('svg');if(!s)return '';
+    const c=s.cloneNode(true);c.setAttribute('width','24');c.setAttribute('height','24');c.setAttribute('aria-hidden','true');return c.outerHTML;
+  }
+  function nombreMas(b){const c=b.cloneNode(true);c.querySelectorAll('.mas-badge,svg').forEach(x=>x.remove());return c.textContent.replace(/\s+/g,' ').trim();}
+  function opciones(){
+    const out=SLOTS.map(id=>({key:id,nom:ORIG[id],svg:svgDe(id)}));
+    document.querySelectorAll('#mas-ov button[id^="mas-q-"]').forEach(b=>{const n=nombreMas(b);if(n)out.push({key:b.id,nom:n,svg:svgDe(b.id)});});
+    return out;
+  }
+  function envolver(btn){
+    if(btn.querySelector(':scope > .bn-orig'))return;
+    const o=document.createElement('span');o.className='bn-orig';o.style.display='contents';
+    while(btn.firstChild)o.appendChild(btn.firstChild);
+    btn.appendChild(o);
+    const c=document.createElement('span');c.className='bn-cus';c.style.display='none';btn.appendChild(c);
+  }
+  function aplicar(){
+    const cfg=leer();const ops=opciones();
+    SLOTS.forEach(id=>{
+      const btn=document.getElementById(id);if(!btn)return;envolver(btn);
+      const t=cfg[id],o=btn.querySelector(':scope > .bn-orig'),c=btn.querySelector(':scope > .bn-cus');
+      const op=t&&t!==id?ops.find(x=>x.key===t):null;
+      if(op){
+        c.innerHTML='<span class="ic">'+op.svg+'</span>'+esc(op.nom.length>12?op.nom.slice(0,11)+'…':op.nom);
+        c.style.display='contents';o.style.display='none';btn.dataset.bnTarget=op.key;btn.classList.add('bn-custom');btn.setAttribute('aria-label',op.nom);
+      }else{
+        c.style.display='none';o.style.display='contents';delete btn.dataset.bnTarget;btn.classList.remove('bn-custom');btn.removeAttribute('aria-label');
+      }
+    });
+  }
+  function ejecutar(key){
+    if(typeof cerrarOverlays==='function')cerrarOverlays();
+    if(key==='bn-inicio')showScreen('inicio');
+    else if(key==='bn-pedidos')showScreen('pedido');
+    else if(key==='bn-recepcion')openRecibir();
+    else if(key==='bn-merma')openMerma();
+    else{const b=document.getElementById(key);if(b)b.click();}
+  }
+  // ---- Hoja para elegir ----
+  const css=document.createElement('style');
+  css.textContent='.bn-custom.active .ic{background:transparent!important}.bn-custom.active{color:#757575!important;font-weight:400!important}'+
+  '.bncfg-ov{position:fixed;inset:0;background:rgba(21,25,31,.55);z-index:400;display:flex;align-items:flex-end;justify-content:center}'+
+  '.bncfg-sh{background:#fff;width:100%;max-width:480px;border-radius:16px 16px 0 0;padding:10px 16px calc(14px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:10px;max-height:85vh;box-sizing:border-box;color:#212121}'+
+  '.bncfg-asa{width:40px;height:4px;border-radius:2px;background:#BDBDBD;align-self:center}'+
+  '.bncfg-tit{font-size:18px;font-weight:700}'+
+  '.bncfg-in{height:48px;border:2px solid #2E7D32;border-radius:12px;padding:0 14px;font-size:16px;box-sizing:border-box;width:100%}'+
+  '.bncfg-lis{overflow:auto;display:flex;flex-direction:column;gap:2px;min-height:120px}'+
+  '.bncfg-lis button{display:flex;align-items:center;gap:14px;min-height:50px;padding:0 10px;border:0;background:none;border-radius:10px;font-size:16px;color:#212121;text-align:left;cursor:pointer;font-family:inherit}'+
+  '.bncfg-lis button:active,.bncfg-lis button.on{background:#E8F5E9}'+
+  '.bncfg-lis button svg{flex:none;width:22px;height:22px;color:#2E7D32}'+
+  '.bncfg-lis .vacio{color:#757575;font-size:14px;padding:10px}'+
+  '.bncfg-pie{display:flex;gap:8px}.bncfg-pie button{flex:1;min-height:48px;border-radius:12px;border:1px solid #BDBDBD;background:#fff;font-size:15px;cursor:pointer;font-family:inherit}';
+  document.head.appendChild(css);
+  function abrirHoja(slot){
+    const cfg=leer(),ops=opciones(),actual=cfg[slot]||slot;
+    const actNom=(ops.find(o=>o.key===actual)||{}).nom||ORIG[slot];
+    const ov=document.createElement('div');ov.className='bncfg-ov';
+    ov.innerHTML='<div class="bncfg-sh" role="dialog" aria-modal="true" aria-label="Cambiar botón"><div class="bncfg-asa"></div>'+
+      '<div class="bncfg-tit">Cambiar «'+esc(actNom)+'» por…</div>'+
+      '<input class="bncfg-in" type="search" placeholder="Escribe: venc, precio, fiado…" autocomplete="off">'+
+      '<div class="bncfg-lis"></div>'+
+      '<div class="bncfg-pie">'+(actual!==slot?'<button type="button" data-bn-rest>↩️ Volver a '+esc(ORIG[slot])+'</button>':'')+'<button type="button" data-bn-cerrar>Cancelar</button></div></div>';
+    document.body.appendChild(ov);
+    const inp=ov.querySelector('.bncfg-in'),lis=ov.querySelector('.bncfg-lis');
+    const pintar=()=>{
+      const q=norm(inp.value.trim());
+      const f=ops.filter(o=>!q||norm(o.nom).includes(q));
+      lis.innerHTML=f.length?f.map(o=>'<button type="button" data-bn-k="'+o.key+'"'+(o.key===actual?' class="on"':'')+'>'+o.svg+'<span>'+esc(o.nom)+(o.key===actual?' · actual':'')+'</span></button>').join(''):'<div class="vacio">Ninguna función coincide.</div>';
+    };
+    pintar();inp.addEventListener('input',pintar);
+    const cerrar=()=>ov.remove();
+    ov.addEventListener('click',e=>{
+      if(e.target===ov||e.target.closest('[data-bn-cerrar]')){cerrar();return;}
+      const r=e.target.closest('[data-bn-rest]'),k=e.target.closest('[data-bn-k]');
+      if(!r&&!k)return;
+      const c=leer(),nk=r?slot:k.dataset.bnK;
+      if(nk===slot)delete c[slot];else c[slot]=nk;
+      guardar(c);aplicar();cerrar();
+      if(typeof showToast==='function')showToast(nk===slot?'Botón restaurado: '+ORIG[slot]:'Botón cambiado. Para volver, mantenlo apretado.','ok');
+    });
+  }
+  // ---- Toque largo y toque normal ----
+  let timer=null,ini=null,largo=false;
+  const nav=document.getElementById('bottom-nav');if(!nav)return;
+  nav.addEventListener('pointerdown',e=>{
+    const b=e.target.closest('.bn-item');if(!b||!SLOTS.includes(b.id))return;
+    largo=false;ini={x:e.clientX,y:e.clientY};clearTimeout(timer);
+    timer=setTimeout(()=>{largo=true;try{navigator.vibrate&&navigator.vibrate(30);}catch(_){}abrirHoja(b.id);},550);
+  });
+  const cancelar=()=>{clearTimeout(timer);timer=null;};
+  nav.addEventListener('pointerup',cancelar);nav.addEventListener('pointercancel',cancelar);nav.addEventListener('pointerleave',cancelar);
+  nav.addEventListener('pointermove',e=>{if(ini&&Math.hypot(e.clientX-ini.x,e.clientY-ini.y)>10)cancelar();});
+  nav.addEventListener('contextmenu',e=>{if(e.target.closest('.bn-item'))e.preventDefault();});
+  nav.addEventListener('click',e=>{
+    const b=e.target.closest('.bn-item');if(!b)return;
+    if(largo){largo=false;e.preventDefault();e.stopImmediatePropagation();return;}
+    if(b.dataset.bnTarget){e.preventDefault();e.stopImmediatePropagation();try{ejecutar(b.dataset.bnTarget);}catch(err){if(typeof showToast==='function')showToast('No se pudo abrir. Intenta de nuevo.');}}
+  },true);
+  aplicar();
+  try{
+    if(!localStorage.getItem('bnCfgAviso')){
+      localStorage.setItem('bnCfgAviso','1');
+      setTimeout(()=>{if(typeof showToast==='function')showToast('Nuevo: mantén apretado un botón de abajo para cambiarlo por otra función');},4000);
+    }
+  }catch(_){}
 })();
 </script>
 </body>
