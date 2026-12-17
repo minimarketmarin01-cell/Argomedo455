@@ -112,7 +112,15 @@ export async function recrearWebhooksLoyverse(tokenLoyverse, urlBase, todos) {
   return out;
 }
 
-export function servir({ worker, nombre, prefijoSecretos, armarEnv, tareasAdmin }) {
+// Compara la clave recibida con la guardada sin cortar en el primer carácter distinto (no deja adivinarla midiendo tiempos).
+function mismaClave(a, b) {
+  const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
+  let dif = x.length ^ y.length;
+  for (let i = 0; i < y.length; i++) dif |= (x[i] ?? 0) ^ y[i];
+  return dif === 0;
+}
+
+export function servir({ worker, nombre, prefijoSecretos, armarEnv, tareasAdmin, pedirClaveApp }) {
   let envListo = null;
   async function obtenerEnv() {
     if (!envListo) envListo = (async () => {
@@ -173,6 +181,18 @@ export function servir({ worker, nombre, prefijoSecretos, armarEnv, tareasAdmin 
       await Promise.allSettled(pendientes);
       return Response.json({ ok: true, ms: Date.now() - t0 });
     }
+    // Clave de acceso de las apps (secreto APP_CLAVE en Supabase → Edge Functions → Secrets). Mientras ese secreto no
+    // exista, todo sigue abierto como antes; al crearlo, cada petición de las apps debe traer ?acceso=<clave>. Va en la
+    // dirección y no en una cabecera para no sumar una consulta previa (CORS) por cada llamada: eso doblaría las
+    // invocaciones del plan gratuito. Quedan fuera los webhooks de Loyverse, /__cron y /__admin, que ya tienen su clave.
+    if (pedirClaveApp && req.method !== "OPTIONS" && !u.pathname.startsWith("/webhook/")) {
+      const claveApp = Deno.env.get("APP_CLAVE") || "";
+      if (claveApp && !mismaClave(u.searchParams.get("acceso") || "", claveApp)) {
+        return new Response(JSON.stringify({ ok: false, acceso: "requerido", error: "Falta la clave de acceso de la tienda o no es correcta." }),
+          { status: 401, headers: { "content-type": "application/json", "access-control-allow-origin": "*" } });
+      }
+    }
+    if (u.searchParams.has("acceso")) u.searchParams.delete("acceso"); // la clave no sigue hacia el servidor ni queda en sus registros
     const req2 = new Request(u.toString(), req);
     const res = await worker.fetch(req2, env, ctx);
     return comprimir(res, req);
