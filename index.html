@@ -4897,6 +4897,22 @@ function avisoYaPedidoEnOtroProveedor(it,nombreProveedorActual){
 // \u2014 eso romp\u00eda currentItems() entero (la b\u00fasqueda quedaba en "Sin resultados" para cualquier
 // texto, sin ning\u00fan error visible). Se degrada a comparar sin sacar tildes en vez de romper
 // toda la b\u00fasqueda cuando eso pasa (mismo fix ya aplicado en Mar\u00edn 376).
+// Búsqueda flexible (Reconteo, Pedidos, Recepción, Merma, Insumos…): las palabras
+// genéricas ("agua", "de"…) no son obligatorias, así "agua piña" encuentra
+// "Mas piña 1.6L". Si nada calza con todas las palabras, devuelve los que calzan
+// con más. textoFn(it) da el texto ya normalizado donde buscar.
+const BUSQ_GENERICAS=new Set(['agua','aguas','bebida','bebidas','jugo','de','del','la','el','los','las','con','en','y']);
+function filtroFlexible(lista,q,textoFn){
+  const todas=normTxt(q).trim().split(/\s+/).filter(Boolean);
+  if(!todas.length)return lista;
+  const utiles=todas.filter(w=>!BUSQ_GENERICAS.has(w));
+  const words=utiles.length?utiles:todas;
+  const exactos=lista.filter(it=>{const s=textoFn(it);return words.every(w=>s.includes(w));});
+  if(exactos.length||words.length<2)return exactos;
+  const pts=lista.map(it=>{const s=textoFn(it);return [it,words.filter(w=>s.includes(w)).length];});
+  const max=Math.max(0,...pts.map(x=>x[1]));
+  return max?pts.filter(x=>x[1]===max).map(x=>x[0]):[];
+}
 function normTxt(s){
   s=String(s||'').toLowerCase();
   try{return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
@@ -4904,7 +4920,7 @@ function normTxt(s){
 }
 function currentItems(){
   let base;
-  if(state.search){const words=normTxt(state.search).trim().split(/\s+/).filter(Boolean);base=DB.items.filter(i=>{
+  if(state.search){base=filtroFlexible(DB.items,state.search,i=>{
     // El placeholder del buscador dice "Proveedor o producto…" — si se escribe un proveedor
     // completo (ej. "Global Food") sin elegirlo del desplegable, esto sigue en modo búsqueda
     // libre (currentItems solo usa itemsFor(state.prov) cuando NO hay texto, ver más abajo), así
@@ -4912,7 +4928,7 @@ function currentItems(){
     // proveedor por su nombre devolvía solo los pocos productos cuyo NOMBRE de producto
     // contuviera esas palabras (casi ninguno), en vez del catálogo real de ese proveedor.
     const provTxt=normTxt([i.proveedorNombre,i.prov,...(i.proveedorNombresExtra||[]),...(i.provsExtra||[])].filter(Boolean).join(' '));
-    const hay=normTxt(i.nombre)+' '+provTxt;const ref=String(i.ref||'');const bc=i.barcode?String(i.barcode):'';return words.every(w=>hay.includes(w)||ref.includes(w)||bc.includes(w));});}
+    return normTxt(i.nombre)+' '+provTxt+' '+String(i.ref||'')+' '+(i.barcode?String(i.barcode):'');});}
   else if(state.allProv)base=DB.items;
   else base=itemsFor(state.prov);
   // Filtro "solo favoritos" (ver toggleFavorito/#fav-toggle) — se combina con lo anterior en
@@ -6061,7 +6077,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-17.1';
+const APP_VERSION='2026-12-17.2';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9339,20 +9355,7 @@ function rkBase(){
   if(rkState.cat)lista=lista.filter(it=>it.prov===rkState.cat);
   const q=normTxt(rkState.search).trim();
   if(q){
-    // Búsqueda flexible: palabras genéricas ("agua", "de"…) no son obligatorias,
-    // así "agua piña" encuentra "Mas piña 1.6L". Si nada calza con todas,
-    // muestra los que calzan con más palabras.
-    const GEN=new Set(['agua','aguas','bebida','bebidas','jugo','de','del','la','el','los','las','con','en','y']);
-    const todas=q.split(/\s+/).filter(Boolean);
-    const words=todas.filter(w=>!GEN.has(w)).length?todas.filter(w=>!GEN.has(w)):todas;
-    const txt=it=>normTxt((it.nombre||'')+' '+(it.ref||'')+' '+(it.barcode||''));
-    const exactos=lista.filter(it=>{const s=txt(it);return words.every(w=>s.includes(w));});
-    if(exactos.length||words.length<2)lista=exactos;
-    else{
-      const pts=lista.map(it=>{const s=txt(it);return [it,words.filter(w=>s.includes(w)).length];});
-      const max=Math.max(0,...pts.map(x=>x[1]));
-      lista=max?pts.filter(x=>x[1]===max).map(x=>x[0]):[];
-    }
+    lista=filtroFlexible(lista,q,it=>normTxt((it.nombre||'')+' '+(it.ref||'')+' '+(it.barcode||'')));
   }
   return lista;
 }
@@ -12448,11 +12451,7 @@ function wireAutoAgregarPorCodigo(inputId,addFn,yaEnCarrito){
 function mmFindItems(q){
   q=normTxt(q).trim();
   if(!q)return [];
-  const words=q.split(/\s+/).filter(Boolean);
-  return (DB.items||[]).filter(i=>{
-    const hay=normTxt(i.nombre||'');const ref=String(i.ref||'');const bc=i.barcode?String(i.barcode):'';
-    return words.every(w=>hay.includes(w)||ref.includes(w)||bc.includes(w));
-  }).slice(0,25);
+  return filtroFlexible(DB.items||[],q,i=>normTxt(i.nombre||'')+' '+String(i.ref||'')+' '+(i.barcode?String(i.barcode):'')).slice(0,25);
 }
 function mmRenderResults(list){
   const box=document.getElementById('mm-results');
