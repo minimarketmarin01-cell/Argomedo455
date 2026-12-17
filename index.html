@@ -6061,7 +6061,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-16.6';
+const APP_VERSION='2026-12-17.1';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9339,8 +9339,20 @@ function rkBase(){
   if(rkState.cat)lista=lista.filter(it=>it.prov===rkState.cat);
   const q=normTxt(rkState.search).trim();
   if(q){
-    const words=q.split(/\s+/).filter(Boolean);
-    lista=lista.filter(it=>{const s=normTxt((it.nombre||'')+' '+(it.ref||'')+' '+(it.barcode||''));return words.every(w=>s.includes(w));});
+    // Búsqueda flexible: palabras genéricas ("agua", "de"…) no son obligatorias,
+    // así "agua piña" encuentra "Mas piña 1.6L". Si nada calza con todas,
+    // muestra los que calzan con más palabras.
+    const GEN=new Set(['agua','aguas','bebida','bebidas','jugo','de','del','la','el','los','las','con','en','y']);
+    const todas=q.split(/\s+/).filter(Boolean);
+    const words=todas.filter(w=>!GEN.has(w)).length?todas.filter(w=>!GEN.has(w)):todas;
+    const txt=it=>normTxt((it.nombre||'')+' '+(it.ref||'')+' '+(it.barcode||''));
+    const exactos=lista.filter(it=>{const s=txt(it);return words.every(w=>s.includes(w));});
+    if(exactos.length||words.length<2)lista=exactos;
+    else{
+      const pts=lista.map(it=>{const s=txt(it);return [it,words.filter(w=>s.includes(w)).length];});
+      const max=Math.max(0,...pts.map(x=>x[1]));
+      lista=max?pts.filter(x=>x[1]===max).map(x=>x[0]):[];
+    }
   }
   return lista;
 }
