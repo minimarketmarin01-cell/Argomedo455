@@ -6077,7 +6077,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-17.2';
+const APP_VERSION='2026-12-17.3';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9216,7 +9216,7 @@ async function rkCorregirBodega(ref){
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#rk-ov [data-rk-bodedit]');if(b){e.preventDefault();e.stopPropagation();rkCorregirBodega(b.dataset.rkBodedit);}},true);
 // Sin venta en 30 días y sin stock: no vale la pena contarlos (se pueden mostrar con el aviso).
-function _rkEsMuerto(it){return !((it.u30||0)>0)&&(Number(it.stock)||0)===0;} // stock negativo se muestra: es un error de conteo
+function _rkEsMuerto(it){if(rkState&&rkState.search)return false; /* al buscar por texto se muestra todo lo que calza */ return !((it.u30||0)>0)&&(Number(it.stock)||0)===0;} // stock negativo se muestra: es un error de conteo
 (function(){
   if(document.getElementById('rk-css'))return;
   document.head.insertAdjacentHTML('beforeend','<style id="rk-css">'+
