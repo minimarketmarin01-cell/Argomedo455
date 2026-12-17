@@ -6077,7 +6077,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-17.3';
+const APP_VERSION='2026-12-17.4';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9241,6 +9241,31 @@ function _rkEsMuerto(it){if(rkState&&rkState.search)return false; /* al buscar p
   '.rk-terminar{width:100%;margin:0 0 8px;padding:10px;border-radius:var(--r-md);border:1.5px solid #8A5A00;background:#FFF1D6;color:#8A5A00;font-weight:700;font-size:13px;cursor:pointer}'+
   '.rk-prov{font-size:12px;font-weight:700;color:var(--verde);margin-top:2px}.rk-prov.otro{color:var(--rojo)}'+
   '.rk-del{display:inline-flex;align-items:center;gap:4px;margin-top:6px;padding:4px 0;background:none;border:0;color:var(--muted);font-size:12px;cursor:pointer}'+
+  '.rk-emp{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 10px;margin-bottom:2px;border-radius:17px;background:#E8F5E9;border:1px solid #A5D6A7;color:#1B5E20;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:inherit}'+
+  '.rk-emp.sin{background:#fff;border:1px dashed #9E9E9E;color:#424242;font-weight:500}'+
+  '.rk-emp-ov{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;background:rgba(21,25,31,.55);z-index:255;display:none;align-items:flex-end;justify-content:center}'+
+  '.rk-emp-sheet{background:#fff;width:100%;max-width:480px;border-radius:16px 16px 0 0;padding:10px 20px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:14px;max-height:92vh;overflow:auto;box-sizing:border-box;color:var(--ink)}'+
+  '.rk-emp-asa{width:40px;height:4px;border-radius:2px;background:#BDBDBD;align-self:center}'+
+  '.rk-emp-sub{font-size:13px;color:var(--muted);font-weight:500}'+
+  '.rk-emp-tit{font-size:19px;font-weight:700;margin-top:-12px}'+
+  '.rk-emp-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:#EEEEEE;padding:4px;border-radius:10px}'+
+  '.rk-emp-seg button{height:46px;border-radius:8px;border:1px solid transparent;background:transparent;color:#424242;font-size:16px;font-weight:500;cursor:pointer;font-family:inherit}'+
+  '.rk-emp-seg button.on{border-color:#2E7D32;background:#fff;color:#1B5E20;font-weight:700}'+
+  '.rk-emp-q{font-size:15px;font-weight:500;margin-bottom:-6px}'+
+  '.rk-emp-step{display:flex;align-items:center;gap:12px}'+
+  '.rk-emp-step button{flex:none;width:56px;height:56px;border-radius:12px;border:1px solid #BDBDBD;background:#fff;font-size:28px;color:var(--ink);cursor:pointer}'+
+  '.rk-emp-step input{flex:1;min-width:0;height:56px;border:2px solid #2E7D32;border-radius:12px;text-align:center;font-size:28px;font-weight:700;box-sizing:border-box}'+
+  '.rk-emp-rap{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:-4px}'+
+  '.rk-emp-rap button{height:44px;border-radius:8px;border:1px solid #E0E0E0;background:#fff;color:#424242;font-size:15px;cursor:pointer;font-family:inherit}'+
+  '.rk-emp-rap button.on{border-color:#2E7D32;background:#E8F5E9;color:#1B5E20;font-weight:700}'+
+  '.rk-emp-vista{background:#F1F8E9;border-radius:10px;padding:10px 12px;font-size:15px}'+
+  '.rk-emp-vista div{font-size:13px;color:var(--muted)}'+
+  '.rk-emp-ok{height:52px;border:0;border-radius:12px;background:#2E7D32;color:#fff;font-size:17px;font-weight:700;cursor:pointer;font-family:inherit}'+
+  '.rk-emp-ok:disabled{opacity:.6}'+
+  '.rk-emp-pie{display:flex;justify-content:space-between;align-items:center;margin-top:-6px}'+
+  '.rk-emp-pie button{min-height:44px;border:0;background:none;font-size:15px;color:#424242;padding:0;cursor:pointer;font-family:inherit}'+
+  '.rk-emp-pie button.auto{font-size:14px;color:#8A4B00}'+
+  '.rk-emp-nota{font-size:12px;color:var(--muted);margin-top:-8px}'+
   '</style>');
 })();
 function rkActualizarAvance(_l,hay){
@@ -9391,7 +9416,6 @@ function _rkFilaHTML(p,esFoco){
   const campo=pk
     ? `<div class="rk-cnt">
          <input type="number" inputmode="numeric" enterkeyhint="next" autocomplete="off" data-rk-pack="${p.ref}" placeholder="0" aria-label="${pk.w}">
-         <span class="rk-x">${pk.w}<br>×${pk.f}</span>
          <span style="color:var(--muted)">+</span>
          <input type="number" step="any" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-rk-suelt="${p.ref}" placeholder="0" aria-label="sueltas">
        </div>`
@@ -9404,9 +9428,162 @@ function _rkFilaHTML(p,esFoco){
         ${(esFoco||!rkState.cat||p.prov!==rkState.cat)?`<div class="rk-prov${rkState.cat&&p.prov!==rkState.cat?' otro':''}">🚚 ${(p.prov||'Sin proveedor').replace(/</g,'&lt;')}</div>`:''}
         <button type="button" class="rk-del" data-rk-eliminar="${p.ref}" data-id="${p.id||''}" title="Eliminar producto"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>Eliminar</button>
       </div>
-      <div class="rk-der">${campo}<div class="rk-tot"></div></div>
+      <div class="rk-der">${_rkEmpChipHTML(p,pk)}${campo}<div class="rk-tot"></div></div>
     </div>`;
 }
+// ==== Empaque desde el conteo ====
+// Tocar el rótulo de la fila ("disp ×8 ✎" o "unid. ✎") abre una hoja para elegir Unidad, Display o Caja
+// y cuántas unidades trae. Guarda en el mismo ajuste de empaque que usa Pedidos (guardar_multiplo_producto):
+// no toca Loyverse ni el stock. Nada se guarda hasta tocar "Guardar".
+let _rkEmp=null; // {ref,tipo,n,tipoIni,nIni,palabraIni,foco}
+function _rkEmpEsc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function _rkEmpChipHTML(p,pk){
+  const lbl=pk?pk.w+' ×'+pk.f:'unid.';
+  return `<button type="button" class="rk-emp${pk?'':' sin'}" data-rk-emp="${p.ref}" aria-label="Cambiar empaque: ${pk?pk.w+' de '+pk.f:'por unidad'}">${lbl}<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>`;
+}
+function _rkEmpAbrir(ref,row){
+  const it=(DB.items||[]).find(x=>x.ref===ref);if(!it)return;
+  const f=Number(it.fmt)||1;
+  const tipo=f>1?(it.word==='display'?'display':'caja'):'unidad';
+  const act=document.activeElement;
+  const foco=(row&&act&&row.contains(act)&&act.tagName==='INPUT')?act.getAttribute('data-rk-pack')!=null?'pack':'suelt':null;
+  _rkEmp={ref,tipo,n:f>1?f:6,tipoIni:tipo,nIni:f,palabraIni:f>1?String(it.word||''):'',foco};
+  if(foco&&act.blur)act.blur(); // baja el teclado; el focusout no guarda mientras la hoja esté abierta
+  let ov=document.getElementById('rk-emp-ov');
+  if(!ov){
+    ov=document.createElement('div');ov.id='rk-emp-ov';ov.className='rk-emp-ov';
+    ov.addEventListener('click',_rkEmpClick);
+    ov.addEventListener('input',ev=>{
+      if(!_rkEmp||!ev.target.matches('[data-emp-num]'))return;
+      const v=Math.round(Number(ev.target.value));if(v>=2&&v<=999){_rkEmp.n=v;_rkEmpRefrescar();}
+    });
+    ov.addEventListener('keydown',ev=>{if(ev.key==='Escape')_rkEmpCerrar(false);else if(ev.key==='Enter'&&ev.target.matches('[data-emp-num]')){ev.preventDefault();_rkEmpGuardar(false);}});
+    document.body.appendChild(ov);
+  }
+  _rkEmpPintar();
+  ov.style.display='flex';
+}
+function _rkEmpVista(){
+  const e=_rkEmp,it=(DB.items||[]).find(x=>x.ref===e.ref)||{};
+  const ab=e.tipo==='caja'?'caja':'disp',st=it.stock;
+  if(e.tipo==='unidad')return (st==null?'':fmt1(st)+' u · ')+'se cuenta en unidades';
+  if(st==null||st<e.n)return (st==null?'':fmt1(st)+' u · ')+'se cuenta en '+ab+' ×'+e.n+' + sueltas';
+  const k=Math.floor(st/e.n),r=Math.round((st-k*e.n)*10)/10;
+  return fmt1(st)+' u = '+k+' '+ab+(r?' + '+fmt1(r):'');
+}
+function _rkEmpRefrescar(){
+  const ov=document.getElementById('rk-emp-ov');if(!ov||!_rkEmp)return;
+  const b=ov.querySelector('.rk-emp-vista b');if(b)b.textContent=_rkEmpVista();
+  ov.querySelectorAll('[data-emp-n]').forEach(x=>x.classList.toggle('on',Number(x.dataset.empN)===_rkEmp.n));
+}
+function _rkEmpPintar(){
+  const ov=document.getElementById('rk-emp-ov'),e=_rkEmp;if(!ov||!e)return;
+  const it=(DB.items||[]).find(x=>x.ref===e.ref)||{};
+  const conPack=e.tipo!=='unidad',pal=e.tipo;
+  const seg=(k,t)=>`<button type="button" data-emp-tipo="${k}" aria-pressed="${e.tipo===k}" class="${e.tipo===k?'on':''}">${t}</button>`;
+  const rap=[4,6,8,10,12,24].map(n=>`<button type="button" data-emp-n="${n}" class="${e.n===n?'on':''}">${n}</button>`).join('');
+  const tieneOv=!!((DB.multiplosProducto&&DB.multiplosProducto[e.ref])||(DB.empaquesProducto&&DB.empaquesProducto[e.ref]));
+  ov.innerHTML=`<div class="rk-emp-sheet" role="dialog" aria-modal="true" aria-labelledby="rk-emp-tit">
+    <div class="rk-emp-asa"></div>
+    <div class="rk-emp-sub">Empaque</div>
+    <div class="rk-emp-tit" id="rk-emp-tit">${_rkEmpEsc(it.nombre||e.ref)}</div>
+    <div class="rk-emp-seg" role="group" aria-label="Cómo viene">${seg('unidad','Unidad')}${seg('display','Display')}${seg('caja','Caja')}</div>
+    ${conPack?`<div class="rk-emp-q">¿Cuántas unidades trae 1 ${pal}?</div>
+    <div class="rk-emp-step"><button type="button" data-emp-d="-1" aria-label="Restar una unidad">−</button><input type="number" inputmode="numeric" min="2" max="999" value="${e.n}" data-emp-num aria-label="Unidades por ${pal}"><button type="button" data-emp-d="1" aria-label="Sumar una unidad">+</button></div>
+    <div class="rk-emp-rap">${rap}</div>`:''}
+    <div class="rk-emp-vista"><div>Así se verá el stock de hoy</div><b></b></div>
+    <button type="button" class="rk-emp-ok" data-emp-guardar>Guardar</button>
+    <div class="rk-emp-pie"><button type="button" data-emp-cancelar>Cancelar</button>${tieneOv?'<button type="button" class="auto" data-emp-auto>↺ Volver a automático</button>':''}</div>
+    <div class="rk-emp-nota">También cambia cómo se pide este producto en Pedidos.</div>
+  </div>`;
+  _rkEmpRefrescar();
+}
+function _rkEmpClick(ev){
+  const e=_rkEmp;if(!e)return;
+  if(ev.target===ev.currentTarget){_rkEmpCerrar(false);return;} // tocar fuera = cancelar
+  const t=ev.target.closest('button');if(!t)return;
+  if(t.dataset.empTipo){if(e.tipo!==t.dataset.empTipo){e.tipo=t.dataset.empTipo;_rkEmpPintar();}return;}
+  if(t.dataset.empN){e.n=Number(t.dataset.empN);const i=document.querySelector('#rk-emp-ov [data-emp-num]');if(i)i.value=e.n;_rkEmpRefrescar();return;}
+  if(t.dataset.empD){e.n=Math.min(999,Math.max(2,(e.n||0)+Number(t.dataset.empD)));const i=document.querySelector('#rk-emp-ov [data-emp-num]');if(i)i.value=e.n;_rkEmpRefrescar();return;}
+  if(t.hasAttribute('data-emp-cancelar')){_rkEmpCerrar(false);return;}
+  if(t.hasAttribute('data-emp-guardar')){_rkEmpGuardar(false);return;}
+  if(t.hasAttribute('data-emp-auto')){_rkEmpGuardar(true);return;}
+}
+async function _rkEmpGuardar(auto){
+  const e=_rkEmp;if(!e||e.guardando)return;
+  const it=(DB.items||[]).find(x=>x.ref===e.ref);if(!it){_rkEmpCerrar(false);return;}
+  if(!auto&&e.tipo!=='unidad'){
+    const inp=document.querySelector('#rk-emp-ov [data-emp-num]');
+    const v=Math.round(Number(inp?inp.value:e.n));
+    if(!(v>=2&&v<=999)){sonidoError();showToast('Escribe entre 2 y 999 unidades','error');return;}
+    e.n=v;
+  }
+  const oldF=Number(it.fmt)||1;
+  // Sin cambios: se cierra sin guardar nada.
+  if(!auto&&((e.tipo==='unidad'&&oldF<=1)||(e.tipo!=='unidad'&&e.tipo===e.tipoIni&&e.n===oldF))){_rkEmpCerrar(false);return;}
+  const ovMin=(DB.multiplosProducto&&DB.multiplosProducto[e.ref])||0;
+  const enPacks=oldF>1&&ovMin>0&&ovMin%oldF===0; // mínimo de pedido guardado en packs completos
+  let multiplo=0,empaque=0,palabra='';
+  if(!auto){
+    if(e.tipo==='unidad'){
+      empaque=1; // 1 = "por unidad" a mano, pisa la regla automática por nombre
+      multiplo=(ovMin&&!enPacks)?ovMin:(oldF>1?1:ovMin);
+    }else{
+      empaque=e.n;
+      // Si sigue en el mismo tipo y la palabra original era otra (ej. bandeja), se conserva.
+      palabra=(e.tipo===e.tipoIni&&e.palabraIni&&e.palabraIni!=='caja'&&e.palabraIni!=='display')?e.palabraIni:e.tipo;
+      multiplo=enPacks?ovMin/oldF*e.n:(ovMin||e.n);
+    }
+  }
+  e.guardando=true;
+  const btn=document.querySelector('#rk-emp-ov [data-emp-guardar]');if(btn){btn.disabled=true;btn.textContent='Guardando…';}
+  try{
+    const res=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'guardar_multiplo_producto',payload:{sku:e.ref,multiplo,empaque,palabra}})});
+    const j=await res.json();
+    if(!j||!j.ok)throw new Error((j&&j.error)||'No se pudo guardar');
+    DB.multiplosProducto=DB.multiplosProducto||{};DB.empaquesProducto=DB.empaquesProducto||{};DB.palabrasProducto=DB.palabrasProducto||{};
+    if(multiplo>0)DB.multiplosProducto[e.ref]=multiplo;else delete DB.multiplosProducto[e.ref];
+    if(empaque>0)DB.empaquesProducto[e.ref]=empaque;else delete DB.empaquesProducto[e.ref];
+    if(empaque>0&&palabra)DB.palabrasProducto[e.ref]=palabra;else delete DB.palabrasProducto[e.ref];
+    retagAll();persist();
+    try{render();}catch(_){}
+    sonidoGuardado();
+    const pk=_rkPack(it);
+    showToast(it.nombre+' → '+(pk?pk.w+' ×'+pk.f:'por unidad'),'ok');
+    _rkEmpCerrar(true,oldF);
+  }catch(err){
+    sonidoError();showToast('No se pudo guardar el empaque: '+((err&&err.message)||err),'error');
+    e.guardando=false;if(btn){btn.disabled=false;btn.textContent='Guardar';}
+  }
+}
+// Cierra la hoja. Si se guardó, repinta solo esa fila con el empaque nuevo y conserva lo que ya
+// estaba escrito (los displays escritos pasan a valer el tamaño nuevo). Si había algo escrito,
+// vuelve el foco a la fila para seguir contando: el conteo se guarda al salir de ella, como siempre.
+function _rkEmpCerrar(guardado,oldF){
+  const ov=document.getElementById('rk-emp-ov');if(ov){ov.style.display='none';ov.innerHTML='';}
+  const e=_rkEmp;_rkEmp=null;if(!e)return;
+  let row=document.querySelector('#rk-list .sm-row[data-rk-ref="'+CSS.escape(e.ref)+'"]');
+  if(!row)return;
+  const a=row.querySelector('input[data-rk-pack]'),b=row.querySelector('input[data-rk-suelt]');
+  const va=a?a.value.trim():'',vb=b?b.value.trim():'';
+  const it=(DB.items||[]).find(x=>x.ref===e.ref);
+  if(guardado&&it){
+    const tmp=document.createElement('div');tmp.innerHTML=_rkFilaHTML(it,row.classList.contains('rk-foco')).trim();
+    const nueva=tmp.firstElementChild;if(!nueva)return;
+    const delV=row.querySelector('button[data-rk-eliminar]'),delN=nueva.querySelector('button[data-rk-eliminar]');
+    if(delV&&delN)delN.replaceWith(delV); // conserva el botón Eliminar con su manejador
+    row.replaceWith(nueva);row=nueva;_rkEnlazarFila(row);
+    const na=row.querySelector('input[data-rk-pack]'),nb=row.querySelector('input[data-rk-suelt]');
+    if(na){na.value=va;if(nb)nb.value=vb;}
+    else if(nb&&(va!==''||vb!=='')){const t=(Number(va)||0)*(oldF||1)+(Number(vb)||0);nb.value=isNaN(t)?'':String(Math.round(t*100)/100);}
+    const src=na||nb;if(src)src.dispatchEvent(new Event('input'));
+  }
+  if(va!==''||vb!==''||e.foco){
+    const f=(e.foco==='pack'&&row.querySelector('input[data-rk-pack]'))||row.querySelector('input[data-rk-suelt]')||row.querySelector('input');
+    if(f)f.focus();
+  }
+}
+window.addEventListener('popstate',()=>{if(_rkEmp)_rkEmpCerrar(false);});
 function _rkTotalFila(row){
   const f=Number(row.dataset.rkF)||1;
   const a=row.querySelector('input[data-rk-pack]'),b=row.querySelector('input[data-rk-suelt]');
@@ -9513,7 +9690,26 @@ function rkRender(){
   box.querySelectorAll('[data-rk-vista]').forEach(b=>b.onclick=()=>{rkState.vista=b.dataset.rkVista;rkRender();if(rkState.vista==='cont')_rkTraerContadosServidor();});
   box.querySelectorAll('[data-rk-lugar]').forEach(b=>b.onclick=()=>{rkState.lugar=b.dataset.rkLugar;rkState.vista='pend';_rkGuardarBodega();rkRender();});
   const tb=document.getElementById('rk-terminar');if(tb)tb.onclick=rkTerminar;
-  box.querySelectorAll('.sm-row[data-rk-ref]').forEach(row=>{
+  box.querySelectorAll('.sm-row[data-rk-ref]').forEach(_rkEnlazarFila);
+  box.querySelectorAll('button[data-rk-eliminar]').forEach(btn=>{
+    btn.addEventListener('click',ev=>{
+      ev.preventDefault();ev.stopPropagation();
+      const ref=btn.dataset.rkEliminar,id=btn.dataset.id;
+      const it=DB.items.find(x=>x.ref===ref);
+      const nombre=it?it.nombre:ref;
+      const fila=btn.closest('.sm-row');
+      confirmarAccion({
+        titulo:'Eliminar producto',
+        mensaje:'Se eliminará "'+nombre+'" de Loyverse y de la webapp de forma permanente. Esta acción no se puede deshacer.',
+        textoConfirmar:'Eliminar definitivamente',
+        peligro:true,
+        onConfirm:()=>rkEliminarProducto(ref,id,nombre,fila)
+      });
+    });
+  });
+  _rkMoverControles(box);
+}
+function _rkEnlazarFila(row){
     const ins=[...row.querySelectorAll('input')];
     const tot=row.querySelector('.rk-tot');
     ins.forEach((inp,i)=>{
@@ -9537,26 +9733,14 @@ function rkRender(){
       });
     });
     row.addEventListener('focusout',()=>{
-      setTimeout(()=>{if(!row.contains(document.activeElement))rkGuardarFila(row);},0);
+      // Con la ventana de empaque abierta no se guarda: el conteo se guarda al volver, con el empaque nuevo.
+      setTimeout(()=>{if(_rkEmp&&_rkEmp.ref===row.dataset.rkRef)return;if(!row.contains(document.activeElement))rkGuardarFila(row);},0);
     });
-  });
-  box.querySelectorAll('button[data-rk-eliminar]').forEach(btn=>{
-    btn.addEventListener('click',ev=>{
-      ev.preventDefault();ev.stopPropagation();
-      const ref=btn.dataset.rkEliminar,id=btn.dataset.id;
-      const it=DB.items.find(x=>x.ref===ref);
-      const nombre=it?it.nombre:ref;
-      const fila=btn.closest('.sm-row');
-      confirmarAccion({
-        titulo:'Eliminar producto',
-        mensaje:'Se eliminará "'+nombre+'" de Loyverse y de la webapp de forma permanente. Esta acción no se puede deshacer.',
-        textoConfirmar:'Eliminar definitivamente',
-        peligro:true,
-        onConfirm:()=>rkEliminarProducto(ref,id,nombre,fila)
-      });
-    });
-  });
-  _rkMoverControles(box);
+    const chipEmp=row.querySelector('[data-rk-emp]');
+    if(chipEmp){
+      chipEmp.addEventListener('mousedown',ev=>ev.preventDefault()); // no saca el foco del campo (evita guardar con el empaque viejo)
+      chipEmp.addEventListener('click',ev=>{ev.preventDefault();ev.stopPropagation();_rkEmpAbrir(row.dataset.rkRef,row);});
+    }
 }
 async function rkEliminarProducto(ref,id,nombre,fila){
   if(!id){showToast('Este producto no tiene id de Loyverse — sincroniza con Catálogo antes de eliminarlo');return;}
