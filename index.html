@@ -6077,7 +6077,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-17.5';
+const APP_VERSION='2026-12-18.1';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -15879,7 +15879,7 @@ function rcShowPicked(it){
   // margen por defecto) — más simple y seguro que ir tocando cada botón/input a mano para
   // reproducir el estado, y evita cualquier desincronización entre rcState y lo que el
   // widget muestra.
-  rcMontarPrecio(_margenActual);
+  rcMontarPrecio();
   const cIdx=document.getElementById('rc-costo');
   if(cIdx){
     // costoOriginal es siempre el bruto (con IVA) que trae Loyverse — si el modo arranca en
@@ -15997,13 +15997,25 @@ async function rcRenderMovimientos(it){
   if(!box)return;
   box.classList.remove('hidden');
   box.innerHTML='<div class="vc-empty estado-cargando" role="status">Cargando movimientos…</div>';
+  const fallo=msg=>{
+    box.innerHTML='<div class="vc-empty">'+msg+' <button type="button" class="loadbtn" id="rc-movs-reintentar" style="margin-left:6px">Reintentar</button></div>';
+    const b=document.getElementById('rc-movs-reintentar');
+    if(b)b.onclick=()=>{if(rcState.item)rcRenderMovimientos(rcState.item);};
+  };
+  const ctrl=new AbortController();
+  const to=setTimeout(()=>ctrl.abort(),12000);
   try{
-    const res=await fetch(SYNC_URL+(SYNC_URL.indexOf('?')<0?'?':'&')+'action=ficha_producto&sku='+encodeURIComponent(it.ref));
+    const res=await fetch(SYNC_URL+(SYNC_URL.indexOf('?')<0?'?':'&')+'action=ficha_producto&sku='+encodeURIComponent(it.ref),{signal:ctrl.signal});
     const j=await res.json();
-    if(!j||!j.ok){box.innerHTML='<div class="vc-empty">No se pudieron cargar los movimientos.</div>';return;}
-    const movs=(j.ficha.movimientos||[]).filter(m=>m.accion==='recepcion_stock'||m.accion==='reconteo_stock'||m.accion==='recuento_stock').slice(0,5);
-    rcPintarMovimientos(movs);
-  }catch(e){box.innerHTML='<div class="vc-empty">Error de conexión al cargar movimientos.</div>';}
+    // Si mientras respondía se eligió otro producto, esta respuesta ya no corresponde: se descarta
+    // en vez de pintar los movimientos del producto anterior encima del actual.
+    if(!rcState.item||rcState.item.ref!==it.ref)return;
+    if(!j||!j.ok){fallo('No se pudieron cargar los movimientos.');return;}
+    rcPintarMovimientos(((j.ficha&&j.ficha.movimientos)||[]).filter(m=>m.accion==='recepcion_stock'||m.accion==='reconteo_stock'||m.accion==='recuento_stock').slice(0,5));
+  }catch(e){
+    if(!rcState.item||rcState.item.ref!==it.ref)return;
+    fallo(e.name==='AbortError'?'Tardó demasiado en responder.':'Error de conexión al cargar movimientos.');
+  }finally{clearTimeout(to);}
 }
 function rcPintarMovimientos(movs){
   const box=document.getElementById('rc-movs');
@@ -16400,6 +16412,21 @@ document.getElementById('rc-pend-tab').onclick=()=>{
 };
 // Corrige un stock mal ingresado sin pasar por el flujo de "sumar mercadería recibida" —
 // reutiliza exactamente la misma acción de backend que ya usa "Recontar stock" en la Ficha.
+async function rcGuardarNombreSiCambio(it){
+  const nombreNuevo=(document.getElementById('rc-nombre-input').value||'').trim();
+  if(!nombreNuevo||nombreNuevo===it.nombre)return;
+  try{
+    const res=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'editar_producto',payload:{sku:it.ref,nombre:nombreNuevo}})});
+    const j=await res.json();
+    if(j&&j.ok){
+      it.nombre=nombreNuevo;persist();
+      document.getElementById('rc-nom').textContent=nombreNuevo;
+      document.getElementById('rc-search').value=nombreNuevo;
+    }else{showToast('Error al actualizar el nombre: '+((j&&j.error)||'no se pudo renombrar'));}
+  }catch(e){
+    showToast('Error de conexión al actualizar el nombre');
+  }
+}
 async function rcAjustarGuardar(){
   const it=rcState.item;if(!it)return;
   const inp=document.getElementById('rc-ajustar-cantidad');
@@ -16411,6 +16438,7 @@ async function rcAjustarGuardar(){
   const btn=document.getElementById('rc-ajustar-guardar');
   btn.disabled=true;btn.textContent='…';
   try{
+    await rcGuardarNombreSiCambio(it);
     const res=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'ajustar_stock',payload:{sku:it.ref,stockNuevo:nuevo,responsable:''}})});
     const j=await res.json();
     if(j&&j.ok){
@@ -16421,6 +16449,7 @@ async function rcAjustarGuardar(){
       const stockTxt=(it.stock==null)?'sin control':(it.stock+(it.peso?' kg':' u'));
       document.getElementById('rc-stock').textContent='Stock actual: '+stockTxt;
       rcRenderMovimientos(it);
+      sonidoGuardado();
       showToast((j.trackHabilitado?'Seguimiento activado · ':'Stock ajustado: ')+fmt1(nuevo));
       inp.value='';
       render();
@@ -16833,7 +16862,7 @@ function rcRenderResumen(){
 // mismo rcState.modo con el widget: si compraste "por caja", tanto el costo como la cantidad
 // que escribiste están en unidades de caja, y ambos deben dividir/multiplicar igual.
 let rcPcApi=null;
-function rcMontarPrecio(margenInicial){
+function rcMontarPrecio(){
   const mount=document.getElementById('rc-pc-mount');
   if(!mount)return;
   rcState.ivaModo=rcState.ivaModo||'con';
@@ -16842,7 +16871,7 @@ function rcMontarPrecio(margenInicial){
   // cambiar de modo/cantidad/unidades — ver rcSincronizarCostoPresentacion.
   rcState.costoUnitarioBase=0;
   mount.innerHTML=PcWidget.render({
-    prefix:'rc',costo:null,margen:(margenInicial!=null?Math.round(margenInicial*10)/10:30),precio:null,
+    prefix:'rc',costo:null,margen:null,precio:null,
     mostrarUnidadCaja:false, // el toggle unidad/caja de Recepción ya vive en "Cantidad recibida", justo arriba — se comparte el mismo rcState.modo en vez de duplicar el control
     mostrarBotonAplicar:true,
     costoLabel:'Costo',
@@ -16850,7 +16879,7 @@ function rcMontarPrecio(margenInicial){
   });
   rcPcApi=PcWidget.wire({
     prefix:'rc',state:rcState,mostrarUnidadCaja:false,
-    autocompletar:true, // Recepción: al elegir un producto se sigue mostrando su precio vigente (rcState.precioTocado ya arranca en true, ver rcShowPicked); si el usuario edita Costo o Margen objetivo (ej. llegó una factura con costo distinto), se sugiere solo un precio nuevo YA redondeado — sigue editable a mano si quiere darle más margen
+    autocompletar:false, // Recepción: precio de venta es el ACTUAL/vigente del producto — no se pisa solo, el usuario elige un chip o "Aplicar precio"
     costoLabel:'Costo',
     // En modo "caja", "Costo" es el TOTAL de esta recepción (todas las cajas juntas), no el de
     // una sola — se divide acá por la cantidad de cajas además de por unidades/caja.
@@ -17180,7 +17209,8 @@ document.getElementById('rc-guardar').onclick=async()=>{
 async function rcGuardarSoloPrecio(it){
   const btn=document.getElementById('rc-guardar');
   const{nuevoCosto,nuevoPrecio,costoCambio,precioCambio}=rcCalcularCambiosCostoPrecio();
-  if(!costoCambio&&!precioCambio){showToast('No hay cambios de costo o precio para guardar');return;}
+  const nombreNuevoSP=rcNombreCambio();
+  if(!costoCambio&&!precioCambio&&!nombreNuevoSP){showToast('No hay cambios de nombre, costo o precio para guardar');return;}
   rcGuardando=true;
   btn.disabled=true;btn.textContent='Guardando…';
   const ctrl=new AbortController();
@@ -17189,10 +17219,14 @@ async function rcGuardarSoloPrecio(it){
     const payload={sku:it.ref,responsable:''};
     if(costoCambio)payload.costo=nuevoCosto;
     if(precioCambio)payload.precio=nuevoPrecio;
+    if(nombreNuevoSP)payload.nombre=nombreNuevoSP;
     const res=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'editar_precio',payload:payload}),signal:ctrl.signal});
     const j=await res.json();
     if(j&&j.ok){
-      if(j.sinCambios){
+      // Servidor anterior (no conoce 'nombre'): se guarda el nombre con la llamada de siempre.
+      if(nombreNuevoSP&&j.nombreAplicado!==nombreNuevoSP){await rcGuardarNombreSiCambio(it);}
+      else if(nombreNuevoSP){it.nombre=nombreNuevoSP;persist();}
+      if(j.sinCambios&&!nombreNuevoSP){
         showToast('Sin cambios para guardar');
       }else{
         const itLocal=(DB.items||[]).find(x=>x.ref===it.ref);
@@ -17201,7 +17235,8 @@ async function rcGuardarSoloPrecio(it){
           if(j.precio!=null)itLocal.precio=j.precio;
           persist();
         }
-        let msg='Actualizado: '+it.nombre+' · '+(costoCambio&&precioCambio?'costo y precio':(costoCambio?'costo':'precio'));
+        const partes=[];if(nombreNuevoSP)partes.push('nombre');if(costoCambio)partes.push('costo');if(precioCambio)partes.push('precio');
+        let msg='Actualizado: '+it.nombre+' · '+(partes.join(', ').replace(/, ([^,]*)$/,' y $1')||'sin cambios');
         if(j.advertencia)msg+=' · '+j.advertencia;
         sonidoGuardado();
         showToast(msg);
