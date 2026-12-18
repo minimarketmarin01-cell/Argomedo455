@@ -500,11 +500,45 @@ function fdRenderSinClienteLista(){
 }
 // Elimina el ticket completo línea por línea con el mismo flujo de "eliminar línea" (reembolso
 // en Loyverse + stock devuelto). Al quitar la última línea el fiado queda cerrado.
+// Pregunta qué pasó con el ticket: se devuelve 'eliminar' | 'efectivo' | 'tarjeta' | null (cancelar).
+function fdElegirDestinoTicket(f){
+  return new Promise(resolve=>{
+    const ov=document.createElement('div');
+    ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;display:flex;align-items:flex-end;justify-content:center';
+    const btn=(id,txt,col)=>`<button type="button" data-d="${id}" style="width:100%;padding:14px;margin-top:8px;border-radius:12px;border:1.5px solid ${col};background:#fff;color:${col};font-weight:700;font-size:15px">${txt}</button>`;
+    ov.innerHTML=`<div style="background:#fff;width:100%;max-width:480px;border-radius:16px 16px 0 0;padding:18px 16px 22px">
+      <div style="font-weight:800;font-size:16px">Boleta ${f.receipt_id_loyverse} · ${peso(f.monto_total)}</div>
+      <div style="font-size:13px;color:#555;margin-top:4px">¿Qué pasó con este ticket?</div>
+      ${btn('efectivo','Pagó en efectivo','#1e8449')}
+      ${btn('tarjeta','Pagó con tarjeta','#1e8449')}
+      <div style="font-size:12px;color:#777;margin-top:6px">Crea una boleta nueva con ese medio y reembolsa la original (se verán 2 boletas extra en el cierre de caja; el neto queda correcto).</div>
+      ${btn('eliminar','No se pagó: solo eliminar','#c0392b')}
+      <div style="font-size:12px;color:#777;margin-top:6px">Reembolsa la boleta y devuelve el stock.</div>
+      ${btn('','Cancelar','#555')}
+    </div>`;
+    document.body.appendChild(ov);
+    const fin=v=>{ov.remove();resolve(v||null);};
+    ov.onclick=e=>{if(e.target===ov)fin(null);};
+    ov.querySelectorAll('button').forEach(b=>b.onclick=()=>fin(b.dataset.d));
+  });
+}
 async function fdEliminarTicketSinCliente(f,btn){
   const lineas=f.lineas||[];
   if(!lineas.length||lineas.some(l=>!l.id)){showToast('Este ticket no se puede eliminar desde aquí (recarga la app)');return;}
-  if(!confirm('¿Eliminar el ticket de la boleta '+f.receipt_id_loyverse+' ('+peso(f.monto_total)+')?\n\nSe reembolsa en Loyverse y el stock vuelve. Si el cliente sí pagó, cobra de nuevo con el medio de pago correcto.'))return;
-  btn.disabled=true;btn.textContent='Eliminando…';
+  const destino=await fdElegirDestinoTicket(f);
+  if(!destino)return;
+  btn.disabled=true;btn.textContent='Procesando…';
+  if(destino!=='eliminar'){
+    try{
+      const res=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'fiados_cambiar_medio_pago',payload:{fiado_id:Number(f.id),metodo_pago:destino}})});
+      const j=await res.json();
+      if(j&&j.ok){sonidoGuardado();showToast('Listo: boleta nueva '+j.receiptNueva+' pagada con '+destino);}
+      else showToast('Error: '+((j&&j.error)||'no se pudo cambiar el medio de pago'));
+    }catch(e){showToast('Error de conexión');}
+    fdSinClienteAbierto=null;
+    fdCargarSinCliente();
+    return;
+  }
   let hechas=0;
   try{
     for(const l of lineas){
