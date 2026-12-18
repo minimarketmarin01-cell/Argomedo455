@@ -6077,7 +6077,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-18.2';
+const APP_VERSION='2026-12-18.3';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9228,6 +9228,13 @@ function _rkEsMuerto(it){if(rkState&&rkState.search)return false; /* al buscar p
   '.rk-aviso button{background:none;border:none;color:var(--azul);font-weight:700;font-size:12px;padding:0 0 0 4px;cursor:pointer}'+
   '.rk-volver{width:100%;margin:0 0 8px;padding:10px;border-radius:var(--r-md);border:1.5px solid var(--azul);background:var(--azul-bg);color:var(--azul);font-weight:700;font-size:14px;cursor:pointer}'+
   '.sm-row.rk-foco{border:2px solid var(--azul)}'+
+  '#rk-ov .sm-row{transition:background-color .15s,box-shadow .15s}'+
+  '#rk-ov .sm-row:focus-within{background:#E3F2FD;box-shadow:0 0 0 2px #1565C0,inset 6px 0 0 #1565C0}'+
+  '#rk-ov .sm-row:focus-within .nom{color:#1565C0}'+
+  '#rk-ov .sm-row:has(.rk-cnt input:not(:placeholder-shown)):not(:focus-within){background:#F1F8E9;box-shadow:inset 6px 0 0 var(--verde)}'+
+  '#rk-ov .rk-cnt input::placeholder{color:#BDBDBD;font-weight:400}'+
+  '#rk-ov .rk-cnt input:not(:placeholder-shown){font-weight:700;color:#111}'+
+  '#rk-ov .rk-cnt input:focus{outline:none;border:2px solid #1565C0;background:#fff}'+
   '.rk-cnt{display:flex;align-items:center;gap:4px;flex-shrink:0}'+
   '.rk-cnt input{width:52px;padding:8px 4px;border-radius:2px;border:1px solid var(--borde);text-align:center;font-size:16px}'+
   '.rk-cnt2{align-items:flex-start}'+
