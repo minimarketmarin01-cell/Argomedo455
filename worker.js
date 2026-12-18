@@ -2389,6 +2389,83 @@ async function accionFiadosFusionarClientes(env, payload) {
   return { ok: true, origenId, destinoId };
 }
 
+// Un ticket quedó como fiado ("Otros") por error del cajero, pero el cliente SÍ pagó con otro
+// medio (efectivo/tarjeta). Loyverse no deja cambiar el medio de pago de una boleta cerrada:
+// se crea una boleta nueva con los mismos productos pagada con el medio correcto y DESPUÉS se
+// reembolsa la original completa (si falla la nueva no se toca nada; si falla el reembolso se
+// intenta anular la nueva, y si tampoco se puede, el error dice cuál quedó duplicada).
+async function accionFiadosCambiarMedioPago(env, payload) {
+  const fiadoId = Number(payload && payload.fiado_id);
+  const metodo = String((payload && payload.metodo_pago) || "").toLowerCase();
+  if (!fiadoId) throw new Error("Falta fiado_id");
+  if (!METODOS_PAGO_FIADO_VALIDOS.includes(metodo)) throw new Error("Medio de pago no válido: " + metodo);
+
+  const fiado = await get(env, "SELECT * FROM fiados WHERE id = ?", fiadoId);
+  if (!fiado) throw new Error("El fiado no existe");
+  if (fiado.estado !== "abierto") throw new Error("Este fiado ya no está abierto");
+  const filaPagado = await get(env, "SELECT COALESCE(SUM(monto),0) AS total FROM pagos_fiado WHERE fiado_id = ?", fiado.id);
+  if (filaPagado && filaPagado.total > 0) throw new Error("Este fiado ya tiene abonos — no se puede cambiar el medio de pago");
+
+  const { results: lineas } = await env.DB.prepare("SELECT * FROM fiados_lineas WHERE fiado_id = ?").bind(fiado.id).all();
+  if (!lineas.length) throw new Error("El fiado no tiene líneas");
+  if (lineas.some(l => !l.receipt_line_item_id)) throw new Error("Fiado antiguo sin ids de línea de Loyverse — usa 'Solo eliminar'");
+  const totalLineas = Math.round(lineas.reduce((s, l) => s + l.cantidad * l.precio_unitario, 0) * 100) / 100;
+  if (Math.abs(totalLineas - fiado.monto_total) >= 1) {
+    throw new Error("El total del fiado ($" + fiado.monto_total + ") no coincide con sus líneas ($" + totalLineas + ", ¿había descuento?) — no se cambió nada");
+  }
+
+  const skus = [...new Set(lineas.map(l => l.sku))];
+  const { results: prods } = await env.DB.prepare(
+    "SELECT sku, variant_id FROM productos WHERE sku IN (" + skus.map(() => "?").join(",") + ")").bind(...skus).all();
+  const variantPorSku = {};
+  prods.forEach(p => { variantPorSku[p.sku] = p.variant_id; });
+  if (lineas.some(l => !variantPorSku[l.sku])) throw new Error("Hay productos del ticket que ya no están en el catálogo — usa 'Solo eliminar'");
+
+  const [paymentTypeId, storeInfo] = await Promise.all([
+    configFiadosGet(env, "payment_type_id_" + metodo), obtenerStoreId(env)
+  ]);
+  if (!paymentTypeId) throw new Error("Falta configurar payment_type_id_" + metodo);
+
+  const nueva = await loyversePost(env, "/receipts", {
+    store_id: storeInfo.storeId,
+    line_items: lineas.map(l => ({ variant_id: variantPorSku[l.sku], quantity: l.cantidad, price: l.precio_unitario })),
+    payments: [{ payment_type_id: paymentTypeId, money_amount: totalLineas }]
+  });
+  const receiptNueva = nueva.receipt_number || nueva.id;
+
+  let refundCreado;
+  try {
+    refundCreado = await loyversePost(env, "/receipts/" + fiado.receipt_id_loyverse + "/refund", {
+      line_items: lineas.map(l => ({ id: l.receipt_line_item_id, quantity: l.cantidad }))
+    });
+  } catch (e) {
+    let msgAnular = "";
+    try {
+      await loyversePost(env, "/receipts/" + receiptNueva + "/refund", {
+        line_items: (nueva.line_items || []).map(li => ({ id: li.id, quantity: li.quantity }))
+      });
+      msgAnular = " La boleta nueva " + receiptNueva + " se anuló; no cambió nada.";
+    } catch (e2) {
+      msgAnular = " ATENCIÓN: la boleta nueva " + receiptNueva + " quedó creada y la original sigue — venta duplicada, revísalo en Loyverse.";
+    }
+    throw new Error("No se pudo reembolsar la boleta original (" + String((e && e.message) || e) + ")." + msgAnular);
+  }
+  const receiptRefund = String((refundCreado && (refundCreado.receipt_number || refundCreado.id)) || "");
+  const escrituras = [
+    env.DB.prepare("DELETE FROM fiados_lineas WHERE fiado_id = ?").bind(fiado.id),
+    env.DB.prepare("UPDATE fiados SET estado = 'pagado', monto_total = 0 WHERE id = ?").bind(fiado.id)
+  ];
+  if (receiptRefund) {
+    escrituras.unshift(env.DB.prepare(
+      "INSERT OR IGNORE INTO fiados_refunds_linea_manual (receipt_refund_numero, fiado_id, creado) VALUES (?,?,?)"
+    ).bind(receiptRefund, fiado.id, new Date().toISOString()));
+  }
+  await env.DB.batch(escrituras);
+  await logMsg(env, "🔁 Fiado " + fiado.id + " pasado a " + metodo + ": boleta original " + fiado.receipt_id_loyverse +
+    " reembolsada (" + receiptRefund + "), boleta nueva " + receiptNueva + " · $" + totalLineas);
+  return { ok: true, fiadoId: fiado.id, receiptNueva, receiptReembolso: receiptRefund, monto: totalLineas };
+}
+
 // Borra UNA línea de un fiado abierto (el cajero cargó de más por error). Camino correcto:
 // genera un REEMBOLSO real en Loyverse para esa línea puntual, referenciando
 // fiados_lineas.receipt_line_item_id — así Loyverse restockea solo (mirror pasivo vía el
@@ -7470,6 +7547,12 @@ const _servidor = {
         const resultado = await accionFiadosEliminarLinea(env, payload);
         return json(resultado);
       }
+      // POST { action:'fiados_cambiar_medio_pago', payload:{fiado_id, metodo_pago} } → el cajero
+      // marcó "Otros" por error: boleta nueva con el medio correcto + reembolso de la original.
+      if (action === "fiados_cambiar_medio_pago") {
+        const resultado = await accionFiadosCambiarMedioPago(env, payload);
+        return json(resultado);
+      }
       // POST { action:'fiados_deshacer_cobro', payload:{receipt_id_loyverse_abono} } → deshace
       // un cobro entero por error del cajero (reembolso real en Loyverse cuando es posible).
       if (action === "disponibilidad_masiva") {
@@ -7495,7 +7578,7 @@ const _servidor = {
       // Sin acción reconocida (POST sin action, u otra no listada): mensaje de bienvenida.
       return json({
         ok: true,
-        mensaje: "Worker Argomedo455 activo. GET: ?action=setup, test_loyverse, store_id, reset_store_id, sync, catalogo, ultima_actualizacion, historial_producto, proveedores_sectores, vencimientos, sync_ventas, buscar_barcode, ficha_producto, proveedores_conteo, productos_proveedor, vapid_public_key, probar_push, descuentos_activos, historial_mermas, llegadas, abc, abc_calcular, sincosto, config_categorias, consumo_categoria, riesgo_excluidos, favoritos, fiados_cliente, fiados_historial_cliente, clientes_buscar, fiados_resumen, fiados_sin_cliente, fiados_diagnostico_payment_types, fiados_configurar. POST: lote_nuevo, crear_producto, habilitar_track_stock, activar_iva, ajustar_stock, crear_proveedor, crear_sector, vencimiento_estado, vencimiento_eliminar, vencimiento_fecha, editar_producto, eliminar_producto, eliminar_proveedor, guardar_suscripcion_push, quitar_suscripcion_push, aplicar_descuento_vencimiento, registrar_gestion_descuento, cerrar_gestion_descuento, agregar_proveedor_extra, quitar_proveedor_extra, registrar_merma, merma_motivo, asignar_llegada, ignorar_llegada, aplicar_precio_abc, config_categoria_cambio, riesgo_excluir, guardar_multiplo_producto, favorito, marcar_pedido_realizado, fiados_cobrar, fiados_asignar_cliente, fiados_fusionar_clientes, fiados_eliminar_linea, fiados_deshacer_cobro. Webhook Loyverse: POST /webhook/loyverse",
+        mensaje: "Worker Argomedo455 activo. GET: ?action=setup, test_loyverse, store_id, reset_store_id, sync, catalogo, ultima_actualizacion, historial_producto, proveedores_sectores, vencimientos, sync_ventas, buscar_barcode, ficha_producto, proveedores_conteo, productos_proveedor, vapid_public_key, probar_push, descuentos_activos, historial_mermas, llegadas, abc, abc_calcular, sincosto, config_categorias, consumo_categoria, riesgo_excluidos, favoritos, fiados_cliente, fiados_historial_cliente, clientes_buscar, fiados_resumen, fiados_sin_cliente, fiados_diagnostico_payment_types, fiados_configurar. POST: lote_nuevo, crear_producto, habilitar_track_stock, activar_iva, ajustar_stock, crear_proveedor, crear_sector, vencimiento_estado, vencimiento_eliminar, vencimiento_fecha, editar_producto, eliminar_producto, eliminar_proveedor, guardar_suscripcion_push, quitar_suscripcion_push, aplicar_descuento_vencimiento, registrar_gestion_descuento, cerrar_gestion_descuento, agregar_proveedor_extra, quitar_proveedor_extra, registrar_merma, merma_motivo, asignar_llegada, ignorar_llegada, aplicar_precio_abc, config_categoria_cambio, riesgo_excluir, guardar_multiplo_producto, favorito, marcar_pedido_realizado, fiados_cobrar, fiados_asignar_cliente, fiados_fusionar_clientes, fiados_eliminar_linea, fiados_cambiar_medio_pago, fiados_deshacer_cobro. Webhook Loyverse: POST /webhook/loyverse",
       });
     } catch (e) {
       // Falta un secreto externo (ANTHROPIC_API_KEY/SEARLO_API_KEY/REMOVEBG_API_KEY) —
