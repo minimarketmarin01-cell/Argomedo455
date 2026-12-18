@@ -190,9 +190,10 @@ h1,h2,h3{font-family:'Roboto',system-ui,sans-serif}
       </div>
     </div>
 
-    <div id="fd-sincliente-box" class="hidden" style="border:1.5px solid var(--ambar);background:var(--ambar-bg);border-radius:12px;padding:14px 16px;margin-bottom:16px;cursor:pointer">
+    <div id="fd-sincliente-box" class="hidden" style="border:1.5px solid var(--ambar);background:var(--ambar-bg);border-radius:12px;padding:14px 16px;margin-bottom:16px">
       <div style="font-size:14px;font-weight:700;color:var(--ambar)">⚠️ Fiados sin cliente asignado<span id="fd-sincliente-count"></span></div>
-      <div style="font-size:12.5px;color:var(--muted);margin-top:4px">El cajero olvidó asignar el Cliente en Loyverse — toca para reconciliar.</div>
+      <div style="font-size:12.5px;color:var(--muted);margin-top:4px">El cajero olvidó asignar el Cliente en Loyverse — toca un ticket para ver su detalle.</div>
+      <div id="fd-sincliente-lista" style="margin-top:8px"></div>
     </div>
 
     <!-- Sin lista automática de quién debe: por privacidad, nada se muestra hasta que se
@@ -469,12 +470,55 @@ async function fdCargarSinCliente(){
     fdState.sinCliente=fiados;
     document.getElementById('fd-sincliente-box').classList.toggle('hidden',!fiados.length);
     document.getElementById('fd-sincliente-count').textContent=fiados.length?(' ('+fiados.length+')'):'';
+    fdRenderSinClienteLista();
   }catch(e){/* silencioso: no bloquea el resto de la página */}
 }
-document.getElementById('fd-sincliente-box').onclick=function(){
-  const f=(fdState.sinCliente||[])[0];
-  if(f)fdAbrirReconciliar(f.id,f.receipt_id_loyverse,f.monto_total,f.lineas,f.fecha_hora);
-};
+// Lista de TODOS los tickets sin cliente; cada uno se despliega para ver sus líneas, asignarlo
+// a un cliente o eliminarlo (cuando el cajero marcó "Otros" por error).
+let fdSinClienteAbierto=null;
+function fdRenderSinClienteLista(){
+  const cont=document.getElementById('fd-sincliente-lista');
+  const fiados=fdState.sinCliente||[];
+  cont.innerHTML=fiados.map((f,i)=>{
+    const abierto=fdSinClienteAbierto===f.id;
+    const lineas=(f.lineas||[]).map(l=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:2px 0"><span>${fdCant(l.cantidad)} × ${l.producto_nombre||l.sku}</span><span>${peso(l.cantidad*l.precio_unitario)}</span></div>`).join('');
+    return `<div style="border-top:1px solid var(--ambar)">
+      <div class="fd-sc-fila" data-i="${i}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;font-size:13.5px;color:var(--ink);cursor:pointer">
+        <span>${abierto?'▾':'▸'} Boleta ${f.receipt_id_loyverse}<br><span style="color:var(--muted);font-size:12px">${fechaChileLegible(f.fecha_hora)}</span></span>
+        <b>${peso(f.monto_total)}</b>
+      </div>
+      ${abierto?`<div style="padding:0 0 10px">${lineas||'<div style="font-size:13px;color:var(--muted)">Sin líneas</div>'}
+        <div style="display:flex;gap:8px;margin-top:10px">
+          <button type="button" class="fd-sc-asignar" data-i="${i}" style="flex:1;padding:11px;border-radius:10px;border:1.5px solid var(--ambar);background:#fff;font-weight:700;font-size:13.5px">Asignar cliente</button>
+          <button type="button" class="fd-sc-eliminar" data-i="${i}" style="flex:1;padding:11px;border-radius:10px;border:1.5px solid #c0392b;background:#fff;color:#c0392b;font-weight:700;font-size:13.5px">Eliminar ticket</button>
+        </div></div>`:''}
+    </div>`;
+  }).join('');
+  cont.querySelectorAll('.fd-sc-fila').forEach(el=>el.onclick=()=>{const f=fiados[Number(el.dataset.i)];fdSinClienteAbierto=(fdSinClienteAbierto===f.id)?null:f.id;fdRenderSinClienteLista();});
+  cont.querySelectorAll('.fd-sc-asignar').forEach(el=>el.onclick=()=>{const f=fiados[Number(el.dataset.i)];fdAbrirReconciliar(f.id,f.receipt_id_loyverse,f.monto_total,f.lineas,f.fecha_hora);});
+  cont.querySelectorAll('.fd-sc-eliminar').forEach(el=>el.onclick=()=>fdEliminarTicketSinCliente(fiados[Number(el.dataset.i)],el));
+}
+// Elimina el ticket completo línea por línea con el mismo flujo de "eliminar línea" (reembolso
+// en Loyverse + stock devuelto). Al quitar la última línea el fiado queda cerrado.
+async function fdEliminarTicketSinCliente(f,btn){
+  const lineas=f.lineas||[];
+  if(!lineas.length||lineas.some(l=>!l.id)){showToast('Este ticket no se puede eliminar desde aquí (recarga la app)');return;}
+  if(!confirm('¿Eliminar el ticket de la boleta '+f.receipt_id_loyverse+' ('+peso(f.monto_total)+')?\n\nSe reembolsa en Loyverse y el stock vuelve. Si el cliente sí pagó, cobra de nuevo con el medio de pago correcto.'))return;
+  btn.disabled=true;btn.textContent='Eliminando…';
+  let hechas=0;
+  try{
+    for(const l of lineas){
+      const res=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'fiados_eliminar_linea',payload:{linea_id:Number(l.id)}})});
+      const j=await res.json();
+      if(!(j&&j.ok)){showToast('Error: '+((j&&j.error)||'no se pudo eliminar')+(hechas?' ('+hechas+' de '+lineas.length+' líneas ya eliminadas)':''));break;}
+      hechas++;
+    }
+  }catch(e){showToast('Error de conexión'+(hechas?' ('+hechas+' de '+lineas.length+' líneas ya eliminadas)':''));}
+  if(hechas===lineas.length){sonidoGuardado();showToast('Ticket eliminado, stock devuelto');}
+  fdSinClienteAbierto=null;
+  fdCargarSinCliente();
+  if(typeof fdCargarListaFiadosSilencioso==='function')try{fdCargarListaFiadosSilencioso(false);}catch(e){}
+}
 
 // ---- Buscador de clientes (Vista A) — debounce propio ----
 document.getElementById('fd-buscar').addEventListener('input',ev=>{

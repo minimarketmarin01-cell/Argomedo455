@@ -2605,7 +2605,7 @@ async function repFiadosSinCliente(env) {
   const ids = filas.map(f => f.id);
   const placeholders = ids.map(() => "?").join(",");
   const { results: lineas } = await env.DB.prepare(
-    `SELECT fiado_id, sku, producto_nombre, cantidad, precio_unitario FROM fiados_lineas WHERE fiado_id IN (${placeholders})`
+    `SELECT id, fiado_id, sku, producto_nombre, cantidad, precio_unitario FROM fiados_lineas WHERE fiado_id IN (${placeholders})`
   ).bind(...ids).all();
   const lineasPorFiado = {};
   lineas.forEach(l => { (lineasPorFiado[l.fiado_id] = lineasPorFiado[l.fiado_id] || []).push(l); });
