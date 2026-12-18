@@ -6077,7 +6077,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-18.1';
+const APP_VERSION='2026-12-18.2';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9230,6 +9230,11 @@ function _rkEsMuerto(it){if(rkState&&rkState.search)return false; /* al buscar p
   '.sm-row.rk-foco{border:2px solid var(--azul)}'+
   '.rk-cnt{display:flex;align-items:center;gap:4px;flex-shrink:0}'+
   '.rk-cnt input{width:52px;padding:8px 4px;border-radius:2px;border:1px solid var(--borde);text-align:center;font-size:16px}'+
+  '.rk-cnt2{align-items:flex-start}'+
+  '.rk-cl{display:flex;flex-direction:column;align-items:center;gap:2px;margin:0}'+
+  '.rk-lb{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap;line-height:1.1}'+
+  '.rk-lb-pk{color:#1B5E20}'+
+  '.rk-mas2{color:var(--muted);padding-top:10px}'+
   '.rk-cnt .rk-x{font-size:12px;color:var(--muted);text-align:center;line-height:1.1}'+
   '.rk-tot{font-size:12px;font-weight:700;color:var(--verde);min-height:14px;text-align:right}'+
   '.rk-der{display:flex;flex-direction:column;align-items:flex-end;gap:2px}'+
@@ -9411,13 +9416,14 @@ function _rkSistemaTxt(p){
   const n=Math.floor(p.stock/pk.f),r=Math.round((p.stock-n*pk.f)*10)/10;
   return fmt1(p.stock)+' ('+n+' '+pk.w+(r?' + '+fmt1(r):'')+')';
 }
+function _rkPackPl(pk){return ({caja:'cajas',disp:'displays','band.':'bandejas',kg:'kg'})[pk.w]||pk.w;}
 function _rkFilaHTML(p,esFoco){
   const pk=_rkPack(p);
   const campo=pk
-    ? `<div class="rk-cnt">
-         <input type="number" inputmode="numeric" enterkeyhint="next" autocomplete="off" data-rk-pack="${p.ref}" placeholder="0" aria-label="${pk.w}">
-         <span style="color:var(--muted)">+</span>
-         <input type="number" step="any" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-rk-suelt="${p.ref}" placeholder="0" aria-label="sueltas">
+    ? `<div class="rk-cnt rk-cnt2">
+         <label class="rk-cl"><input type="number" inputmode="numeric" enterkeyhint="next" autocomplete="off" data-rk-pack="${p.ref}" placeholder="0" aria-label="${_rkPackPl(pk)} de ${pk.f}"><span class="rk-lb rk-lb-pk">${_rkPackPl(pk)} ×${pk.f}</span></label>
+         <span class="rk-mas2">+</span>
+         <label class="rk-cl"><input type="number" step="any" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-rk-suelt="${p.ref}" placeholder="0" aria-label="unidades sueltas"><span class="rk-lb">unid. sueltas</span></label>
        </div>`
     : `<div class="rk-cnt"><input type="number" step="any" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-rk-suelt="${p.ref}" placeholder="${p.stock==null?'—':fmt1(p.stock)}" style="width:76px"></div>`;
   return `<div class="sm-row${esFoco?' rk-foco':''}" data-rk-ref="${p.ref}" data-rk-f="${pk?pk.f:1}">
