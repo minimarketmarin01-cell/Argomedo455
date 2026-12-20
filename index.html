@@ -6077,7 +6077,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-18.3';
+const APP_VERSION='2026-12-20.1';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9428,11 +9428,11 @@ function _rkFilaHTML(p,esFoco){
   const pk=_rkPack(p);
   const campo=pk
     ? `<div class="rk-cnt rk-cnt2">
-         <label class="rk-cl"><input type="number" inputmode="numeric" enterkeyhint="next" autocomplete="off" data-rk-pack="${p.ref}" placeholder="0" aria-label="${_rkPackPl(pk)} de ${pk.f}"><span class="rk-lb rk-lb-pk">${_rkPackPl(pk)} ×${pk.f}</span></label>
+         <label class="rk-cl"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-rk-pack="${p.ref}" placeholder="0" aria-label="${_rkPackPl(pk)} de ${pk.f}"><span class="rk-lb rk-lb-pk">${_rkPackPl(pk)} ×${pk.f}</span></label>
          <span class="rk-mas2">+</span>
-         <label class="rk-cl"><input type="number" step="any" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-rk-suelt="${p.ref}" placeholder="0" aria-label="unidades sueltas"><span class="rk-lb">unid. sueltas</span></label>
+         <label class="rk-cl"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-rk-suelt="${p.ref}" placeholder="0" aria-label="unidades sueltas"><span class="rk-lb">unid. sueltas</span></label>
        </div>`
-    : `<div class="rk-cnt"><input type="number" step="any" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-rk-suelt="${p.ref}" placeholder="${p.stock==null?'—':fmt1(p.stock)}" style="width:76px"></div>`;
+    : `<div class="rk-cnt"><input type="text" inputmode="decimal" enterkeyhint="next" autocomplete="off" data-rk-suelt="${p.ref}" placeholder="${p.stock==null?'—':fmt1(p.stock)}" style="width:76px"></div>`;
   return `<div class="sm-row${esFoco?' rk-foco':''}" data-rk-ref="${p.ref}" data-rk-f="${pk?pk.f:1}">
       ${cartThumbHtml(p).replace('oline-thumb','oline-thumb rk-thumb')}
       <div class="sm-info">
@@ -9588,7 +9588,7 @@ function _rkEmpCerrar(guardado,oldF){
     row.replaceWith(nueva);row=nueva;_rkEnlazarFila(row);
     const na=row.querySelector('input[data-rk-pack]'),nb=row.querySelector('input[data-rk-suelt]');
     if(na){na.value=va;if(nb)nb.value=vb;}
-    else if(nb&&(va!==''||vb!=='')){const t=(Number(va)||0)*(oldF||1)+(Number(vb)||0);nb.value=isNaN(t)?'':String(Math.round(t*100)/100);}
+    else if(nb&&(va!==''||vb!=='')){const t=(_rkNum(va)||0)*(oldF||1)+(_rkNum(vb)||0);nb.value=isNaN(t)?'':String(Math.round(t*100)/100);}
     const src=na||nb;if(src)src.dispatchEvent(new Event('input'));
   }
   if(va!==''||vb!==''||e.foco){
@@ -9597,13 +9597,23 @@ function _rkEmpCerrar(guardado,oldF){
   }
 }
 window.addEventListener('popstate',()=>{if(_rkEmp)_rkEmpCerrar(false);});
+// Lee un casillero del reconteo. Acepta sumas: "1 3 5" o "1+3+5" = 9 (espacio o +).
+// La coma vale como punto decimal. Vacío → ''. Inválido o negativo → NaN.
+function _rkNum(v){
+  v=String(v==null?'':v).trim();if(v==='')return '';
+  const ps=v.replace(/,/g,'.').split(/[+\s]+/).filter(Boolean);
+  if(!ps.length)return NaN;
+  let t=0;for(const x of ps){const n=Number(x);if(isNaN(n)||n<0)return NaN;t+=n;}
+  return Math.round(t*100)/100;
+}
+function _rkEsSuma(v){return /\d[+\s]+\d/.test(String(v||'').trim());}
 function _rkTotalFila(row){
   const f=Number(row.dataset.rkF)||1;
   const a=row.querySelector('input[data-rk-pack]'),b=row.querySelector('input[data-rk-suelt]');
   const va=a?a.value.trim():'',vb=b?b.value.trim():'';
   if(va===''&&vb==='')return null;
-  const na=va===''?0:Number(va),nb=vb===''?0:Number(vb);
-  if(isNaN(na)||isNaN(nb)||na<0||nb<0)return NaN;
+  const na=va===''?0:_rkNum(va),nb=vb===''?0:_rkNum(vb);
+  if(isNaN(na)||isNaN(nb))return NaN;
   return Math.round((na*f+nb)*100)/100;
 }
 // Mueve al encabezado fijo (#rk-ctrl) los controles que rkRender dibuja en la lista. Los nodos
@@ -9733,7 +9743,7 @@ function _rkEnlazarFila(row){
         if(t==null||isNaN(t))tot.textContent='';
         else if(_rkEnBodega())tot.textContent=sl?fmt1(t)+' + '+fmt1(sl)+' sala = '+fmt1(t+sl)+' u':'stock '+fmt1(t)+' u (falta sala)';
         else if(b)tot.textContent=fmt1(t)+' + '+fmt1(b)+' bodega = '+fmt1(t+b)+' u';
-        else tot.textContent=row.querySelector('input[data-rk-pack]')?'= '+fmt1(t)+' u':'';
+        else tot.textContent=(row.querySelector('input[data-rk-pack]')||ins.some(x=>_rkEsSuma(x.value)))?'= '+fmt1(t)+' u':'';
       });
       inp.addEventListener('keydown',e=>{
         if(e.key!=='Enter')return;
