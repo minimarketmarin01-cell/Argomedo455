@@ -6077,7 +6077,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-20.3';
+const APP_VERSION='2026-12-20.4';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9746,20 +9746,71 @@ function rkRender(){
 }
 // Cambia Sala⇄Bodega desde la fila activa sin repintar la lista: conserva lo escrito y el foco.
 function _rkCambiarLugarFila(row){
+  // Lo escrito queda anotado en la fila para el lugar actual; se guarda todo junto al salir con Enter.
+  const t=_rkTotalFila(row);
+  if(t!=null&&isNaN(t)){sonidoError();showToast('Cantidad inválida');return;}
+  const k=_rkEnBodega()?'rkPBod':'rkPSala';
+  if(t!=null)row.dataset[k]=String(t);
+  row.querySelectorAll('input').forEach(i=>{i.value='';});
   rkState.lugar=_rkEnBodega()?'sala':'bodega';_rkGuardarBodega();
+  const k2=_rkEnBodega()?'rkPBod':'rkPSala';
+  if(row.dataset[k2]!=null){const su=row.querySelector('input[data-rk-suelt]');if(su)su.value=row.dataset[k2];delete row.dataset[k2];}
   const bod=_rkEnBodega(),ov=document.getElementById('rk-ov');if(ov)ov.classList.toggle('rk-bod',bod);
   document.querySelectorAll('.rk-lugar').forEach(g=>{g.classList.toggle('bod',bod);
     g.querySelectorAll('[data-rk-lugar]').forEach(b=>b.classList.toggle('on',(b.dataset.rkLugar==='bodega')===bod));});
   try{rkActualizarAvance(null,!!(rkState.cat||rkState.search||_rkHoyActivo()));}catch(e){}
   const a=document.activeElement,inp=(a&&row.contains(a)&&a.tagName==='INPUT')?a:row.querySelector('input');
   if(inp){inp.dispatchEvent(new Event('input'));if(document.activeElement!==inp)inp.focus();}
-  showToast(bod?'📦 Ahora cuentas BODEGA':'🏪 Ahora cuentas SALA');
+  showToast((t!=null?(bod?'🏪 Sala ':'📦 Bodega ')+fmt1(t)+' anotada · ':'')+(bod?'📦 Ahora cuentas BODEGA':'🏪 Ahora cuentas SALA'));
+}
+// Texto del total cuando la fila tiene sala y bodega escritas (una anotada y otra en el campo).
+function _rkTotMixto(row){
+  const pS=row.dataset.rkPSala,pB=row.dataset.rkPBod;
+  if(pS==null&&pB==null)return '';
+  const t=_rkTotalFila(row);if(t!=null&&isNaN(t))return '';
+  const sala=_rkEnBodega()?(pS!=null?Number(pS):null):(t!=null?t:null);
+  const bod=_rkEnBodega()?(t!=null?t:null):(pB!=null?Number(pB):null);
+  const S=sala==null?'…':fmt1(sala),B=bod==null?'…':fmt1(bod);
+  return '🏪 '+S+' + 📦 '+B+' = '+fmt1((sala||0)+(bod==null?(_rkBodega[row.dataset.rkRef]||0):bod))+' u';
+}
+// Guarda una fila con sala y bodega escritas juntas: bodega (reconteo_bodega) y luego sala
+// (ajustar_stock con stock = sala + bodega). Un lugar sin escribir conserva lo de antes.
+async function _rkGuardarFilaMixta(row){
+  const ref=row.dataset.rkRef,t=_rkTotalFila(row);
+  if(t!=null&&isNaN(t)){sonidoError();showToast('Cantidad inválida');return;}
+  let sala=row.dataset.rkPSala!=null?Number(row.dataset.rkPSala):null;
+  let bod=row.dataset.rkPBod!=null?Number(row.dataset.rkPBod):null;
+  if(t!=null){if(_rkEnBodega())bod=t;else sala=t;}
+  delete row.dataset.rkPSala;delete row.dataset.rkPBod;
+  const it=(DB.items||[]).find(x=>x.ref===ref);
+  const ins=[...row.querySelectorAll('input')];
+  row.dataset.rkGuardando='1';ins.forEach(i=>i.disabled=true);
+  try{
+    let total=null,aviso='';
+    if(bod!=null){const r=await _rkGuardarBodegaTotal(ref,bod);total=r.total;if(r.j.avisoStock)aviso=r.j.avisoStock;}
+    if(sala!=null){
+      const b=bod!=null?bod:(_rkBodega[ref]||0);
+      const nuevo=Math.round((sala+b)*100)/100;
+      const res=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'ajustar_stock',payload:{sku:ref,stockNuevo:nuevo,responsable:''}})});
+      const j=await res.json();
+      if(!j||!j.ok)throw new Error((j&&j.error)||'no se pudo guardar el stock');
+      if(it){it.stock=j.stockNuevo!=null?j.stockNuevo:nuevo;if(j.trackHabilitado)it.track=true;}
+      persist();_rkMarcarContado(ref,nuevo,sala);_rkGuardarContados();
+      total=nuevo;if(j.avisoStock)aviso=j.avisoStock;
+    }
+    if(aviso){sonidoError();showToast(aviso);}
+    else{sonidoGuardado();showToast((it?it.nombre:ref)+' → '+fmt1(total)+' ('+(sala!=null?'🏪 '+fmt1(sala):'🏪 sin contar')+' + 📦 '+fmt1(bod!=null?bod:(_rkBodega[ref]||0))+')');}
+    _rkTrasGuardar(row,ref,it);
+  }catch(e){
+    sonidoError();showToast('Error: '+((e&&e.message)||'sin conexión')+' — revisa el stock de este producto');
+  }finally{row.dataset.rkGuardando='';ins.forEach(i=>i.disabled=false);}
 }
 function _rkEnlazarFila(row){
     const ins=[...row.querySelectorAll('input')];
     const tot=row.querySelector('.rk-tot');
     ins.forEach((inp,i)=>{
       inp.addEventListener('input',()=>{
+        const mx=_rkTotMixto(row);if(mx){tot.textContent=mx;return;}
         const t=_rkTotalFila(row);
         const b=_rkEnBodega()?0:(_rkBodega[row.dataset.rkRef]||0);
         const sl=_rkEnBodega()?_rkSalaDe(row.dataset.rkRef):0;
@@ -9867,6 +9918,7 @@ function _rkTrasGuardar(row,ref,it){
 }
 async function rkGuardarFila(row){
   if(!row||row.dataset.rkGuardando==='1')return;
+  if(row.dataset.rkPSala!=null||row.dataset.rkPBod!=null)return _rkGuardarFilaMixta(row);
   const ref=row.dataset.rkRef;
   const contado=_rkTotalFila(row);
   if(contado==null)return; // no tocó nada, no manda petición
