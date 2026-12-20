@@ -6077,7 +6077,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-20.1';
+const APP_VERSION='2026-12-20.2';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9229,6 +9229,13 @@ function _rkEsMuerto(it){if(rkState&&rkState.search)return false; /* al buscar p
   '.rk-volver{width:100%;margin:0 0 8px;padding:10px;border-radius:var(--r-md);border:1.5px solid var(--azul);background:var(--azul-bg);color:var(--azul);font-weight:700;font-size:14px;cursor:pointer}'+
   '.sm-row.rk-foco{border:2px solid var(--azul)}'+
   '#rk-ov .sm-row{transition:background-color .15s,box-shadow .15s}'+
+  // Etiqueta en la fila activa: dónde se está contando (la barra Sala/Bodega queda tapada por el teclado)
+  '#rk-ov .sm-row{position:relative}'+
+  '#rk-ov .sm-row:focus-within::after{content:"🏪 CONTANDO SALA";position:absolute;top:-11px;left:12px;z-index:2;padding:2px 10px;border-radius:999px;background:#1565C0;color:#fff;font-size:12px;font-weight:800;letter-spacing:.3px;line-height:18px;pointer-events:none}'+
+  '#rk-ov.rk-bod .sm-row:focus-within::after{content:"📦 CONTANDO BODEGA";background:#8A5A00}'+
+  '#rk-ov.rk-bod .sm-row:focus-within{background:#FFF3E0;box-shadow:0 0 0 2px #8A5A00,inset 6px 0 0 #8A5A00}'+
+  '#rk-ov.rk-bod .sm-row:focus-within .nom{color:#8A5A00}'+
+  '#rk-ov.rk-bod .rk-cnt input:focus{border-color:#8A5A00}'+
   '#rk-ov .sm-row:focus-within{background:#E3F2FD;box-shadow:0 0 0 2px #1565C0,inset 6px 0 0 #1565C0}'+
   '#rk-ov .sm-row:focus-within .nom{color:#1565C0}'+
   '#rk-ov .sm-row:has(.rk-cnt input:not(:placeholder-shown)):not(:focus-within){background:#F1F8E9;box-shadow:inset 6px 0 0 var(--verde)}'+
@@ -9661,6 +9668,7 @@ function rkRestaurarUI(){
 })();
 function rkRender(){
   const box=document.getElementById('rk-list');
+  {const ov=document.getElementById('rk-ov');if(ov)ov.classList.toggle('rk-bod',_rkEnBodega());}
   _rkGuardarUI();
   _rkMoverControles(null); // vacía el encabezado antes de dibujar: evita ids duplicados (rk-muertos, rk-terminar)
   document.querySelectorAll('#rk-head .rk-hcol').forEach(b=>{
