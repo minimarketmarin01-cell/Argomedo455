@@ -2687,6 +2687,8 @@ html:not(.vista-filas) .tbl-scroll{overflow-x:hidden}
 #order-body .oline .on{font-size:14px!important;line-height:1.25}
 #order-body .oline .oline-sub{font-size:12px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #order-body .osub-nc{color:var(--muted);font-style:italic}
+.oline .oline-vta{display:block;font-size:13px;color:#2E7D32;margin-top:2px}
+.oline .oline-vta.cero{color:var(--rojo,#C62828)}
 #order-body .osub-neg{color:var(--rojo,#C62828);background:#FDECEA;font-weight:700;border-radius:8px;padding:0 5px}
 #order-body .oline .qcell{grid-area:qty;display:flex!important;flex-direction:column!important;align-items:center!important;gap:2px!important;flex:none!important;min-width:0}
 #order-body .qstep{border-width:1px}
@@ -5654,6 +5656,14 @@ function cartUpdateTotals(){
 
 // Líneas del carrito cuyo costo se muestra POR UNIDAD (un toque en el costo alterna total ↔ c/u).
 const CART_COSTO_UNIT=new Set();
+// Venta de los últimos 7 días en la misma unidad en que se pide la línea (unidades o cajas/displays + resto).
+function cartVtaSemHtml(it){
+  const u=Math.round((+it.u7||0)*100)/100;
+  let t;
+  if(it.fmt>1&&u>0){const pk=Math.floor(u/it.fmt),r={packs:pk,resto:Math.round((u-pk*it.fmt)*100)/100};t=(r.packs>0?r.packs+' '+plural(it.word,r.packs):'')+(r.packs>0&&r.resto>0?' + ':'')+(r.resto>0||r.packs===0?r.resto+' u':'')+(r.packs>0?' ('+u+' u)':'');}
+  else t=u+' u';
+  return '<span class="oline-vta'+(u>0?'':' cero')+'">Vendido 7 días: <b>'+t+'</b></span>';
+}
 function cartSubHtml(it,q,cost,provTag){
   const unit=CART_COSTO_UNIT.has(it.ref);
   const txt=unit?(peso(q>0?cost/q:0)+' c/u'):peso(cost);
@@ -5746,6 +5756,7 @@ function renderOrder(){
       <div class="on-wrap">
         <span class="on">${l.nombre}</span>
         <span class="oline-sub" title="Toca para ver el costo por unidad">${cartSubHtml(l.it,l.q,l.cost,provTag)}</span>
+        ${cartVtaSemHtml(l.it)}
         ${cambio>0?`<span class="oline-cambio"><svg width="13" height="13" viewBox="0 0 24 24" style="vertical-align:-2px" fill="currentColor"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 12 18c-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg> ${palCambio(l.it.prov)}: ${fmt.format(cambio)} u</span>`:''}
       </div>
       <div class="qcell">
@@ -6077,7 +6088,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-20.4';
+const APP_VERSION='2026-12-22.1';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
