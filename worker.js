@@ -5424,7 +5424,7 @@ async function accionDanadoAPendientes(env, payload) {
     `INSERT INTO vencimientos (fecha_ingreso, sku, producto, categoria, unidad, lote, cantidad, fecha_vencimiento, estado, prioridad, accion, fecha_revision, revisado_por, fecha_retiro)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     hoy, it.sku, it.nombre, it.categoria, unidad, "", cantidad, hoy, "Retirado", "⚫",
-    "Dañado — esperando cambio con proveedor", ahora, payload.responsable || "", ahora);
+    String(it.categoria || "").trim().toUpperCase() === "SAN JORGE" ? "Dañado — esperando nota de crédito de San Jorge" : "Dañado — esperando cambio con proveedor", ahora, payload.responsable || "", ahora);
   const out = { filaIndex: ins.meta.last_row_id, sku: it.sku, nombre: it.nombre, categoria: it.categoria, unidad, cantidad,
     costoTotal: 0, aPendientes: true, estado: "Retirado" };
   const res = await sumarStockLoyverse(env, it, -cantidad);
