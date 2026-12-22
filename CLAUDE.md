@@ -23,12 +23,5 @@ App web (PWA) del minimarket Los Cumpas: misma base que la app de Marín 376, co
 - No poner nombres de modelos de IA en commits, PR ni código.
 - Mantener todo en planes gratuitos; avisar si algo se acerca a un límite (Supabase Free: 2 s de CPU por petición, 500k invocaciones/mes, 5 GB de salida/mes).
 
-## Director y ejecutores
-- El modelo principal es el **director**: entiende el pedido, planifica, decide y revisa.
-- Delega solo tareas grandes e independientes:
-  - `ejecutor` (Sonnet): edita, prueba y deja el cambio listo.
-  - `buscador` (Haiku): encuentra código o datos, solo lectura.
-- Cada encargo lleva: qué hacer, en qué archivos, cómo comprobar que quedó bien y el contexto necesario (el agente no ve la conversación).
-- Tareas independientes en paralelo; las dependientes, una tras otra.
-- Cambios chicos los hace el director directamente.
-- El director nunca da por bueno un resultado sin revisarlo, y es quien hace el PR y la fusión.
+## Agentes
+- Solo si el dueño pide delegar: `ejecutor` (edita y prueba) o `buscador` (solo lectura). El director revisa todo y hace el PR.
