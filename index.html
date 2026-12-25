@@ -1142,6 +1142,11 @@ input[type=number]{width:64px;font-weight:500}
 .cbar-track{flex:1;height:15px;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-md);overflow:hidden}
 .cbar-fill{display:block;height:100%;background:var(--azul);border-radius:var(--r-md);min-width:3px}
 .cbar-val{flex:0 0 auto;min-width:62px;text-align:right;font-size:12px;font-weight:700;color:var(--ink)}
+.vd-dias{display:flex;gap:8px;margin-bottom:10px}
+.vd-dias button{flex:1;min-width:0;min-height:64px;padding:9px 12px;text-align:left;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-md);color:var(--ink);font-family:inherit;cursor:pointer}
+.vd-dias button[aria-pressed="true"]{border-color:var(--azul);box-shadow:inset 0 0 0 1px var(--azul)}
+.vd-dias span{display:block;font-size:12px;color:var(--muted);font-weight:500}
+.vd-dias b{display:block;margin-top:2px;font-size:20px;font-weight:700}
 .catchart .cc-empty{padding:14px;color:var(--muted);font-size:12px}
 .section-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px;gap:12px;flex-wrap:wrap}
 .section-head h2{font-size:16px;font-weight:700;letter-spacing:-.02em}
@@ -3841,6 +3846,12 @@ html:not(.vista-filas) .tbl-scroll{overflow-x:hidden}
           <option value="">Todos los proveedores</option>
         </select>
       </div>
+      <!-- Venta exacta de ayer y hoy (respeta buscador, sector y proveedor). Al tocar una tarjeta,
+           "Por producto" muestra solo ese día; al tocarla de nuevo vuelve al rango completo. -->
+      <div class="vd-dias" id="vd-dias">
+        <button type="button" data-dia="ayer" aria-pressed="false"></button>
+        <button type="button" data-dia="hoy" aria-pressed="false"></button>
+      </div>
       <div class="seg" id="vd-modo" style="display:flex;width:100%;margin-bottom:10px">
         <button type="button" data-modo="dow" class="active" style="flex:1">Promedio día</button>
         <button type="button" data-modo="semana" style="flex:1">Semana</button>
@@ -6088,7 +6099,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-22.2';
+const APP_VERSION='2026-12-25.1';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -17766,12 +17777,33 @@ document.getElementById('rz-ver-excluidos').onclick=rzMostrarExcluidos;
 // de semana vs semana vs mes) es 100% client-side para que sea instantáneo, sin volver a
 // pedirle nada al backend en cada cambio de filtro.
 const VD_MESES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-let _vdFilas=null,_vdFiltro={search:'',sector:'',proveedor:'',modo:'dow',semanaOffset:0,mes:''};
+let _vdFilas=null,_vdFiltro={search:'',sector:'',proveedor:'',modo:'dow',semanaOffset:0,mes:'',dia:''};
+let _vdOk=false,_vdCargadoEn=0;
+// Fecha de Chile "AAAA-MM-DD" de hace `atras` días (no depende de la zona horaria del celular).
+function vdFechaCL(atras){
+  const hoy=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Santiago',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+  return new Date(Date.parse(hoy+'T00:00:00Z')-(atras||0)*86400000).toISOString().slice(0,10);
+}
 function vdAbrir(){
   document.getElementById('mas-ov').classList.add('hidden');
   abrirModal('vd-ov');
-  if(_vdFilas)vdRender();
+  if(_vdFilas&&_vdOk){vdRender();vdRefrescarDias();}
   else vdCargar();
+}
+// Al reabrir la pantalla vuelve a pedir solo ayer y hoy (no los 180 días) para que la venta de hoy
+// no quede pegada en la primera carga. Si pasó más de un día desde la carga, recarga todo.
+async function vdRefrescarDias(){
+  if(Date.now()-_vdCargadoEn<30000)return;
+  if(Date.now()-_vdCargadoEn>86400000)return vdCargar();
+  const desde=vdFechaCL(1),hasta=vdFechaCL(0);
+  try{
+    const res=await fetch(SYNC_URL+(SYNC_URL.indexOf('?')<0?'?':'&')+'action=ventas_series&desde='+desde+'&hasta='+hasta);
+    const j=await res.json();
+    if(!j||!j.ok||!Array.isArray(j.filas))throw new Error('sin respuesta');
+    _vdFilas=_vdFilas.filter(f=>f.fecha<desde).concat(j.filas);
+    _vdCargadoEn=Date.now();
+    vdRender();
+  }catch(e){showToast('No se pudo actualizar la venta de hoy');}
 }
 async function vdCargar(){
   document.getElementById('vd-chart').innerHTML='<div class="cc-empty estado-cargando" role="status">Cargando…</div>';
@@ -17779,8 +17811,10 @@ async function vdCargar(){
   try{
     const res=await fetch(SYNC_URL+(SYNC_URL.indexOf('?')<0?'?':'&')+'action=ventas_series&dias=180');
     const j=await res.json();
-    _vdFilas=(j&&j.ok&&Array.isArray(j.filas))?j.filas:[];
-  }catch(e){_vdFilas=[];}
+    _vdOk=!!(j&&j.ok&&Array.isArray(j.filas));
+    _vdFilas=_vdOk?j.filas:[];
+    _vdCargadoEn=Date.now();
+  }catch(e){_vdFilas=[];_vdOk=false;}
   vdPoblarSelects();
   vdRender();
 }
@@ -17801,7 +17835,7 @@ function vdPoblarSelects(){
   _vdFiltro.mes=meses.includes(hoyMes)?hoyMes:(meses[0]||'');
   document.getElementById('vd-mes').value=_vdFiltro.mes;
 }
-function vdFiltrados(){
+function vdFiltrados(sinMes){
   if(!_vdFilas)return [];
   const q=normTxt(_vdFiltro.search).trim();
   return _vdFilas.filter(f=>{
@@ -17811,7 +17845,7 @@ function vdFiltrados(){
     // sigue mostrando el total de todo el rango cargado, igual que antes (comportamiento ya
     // existente, no se tocó) — el total del mes es nuevo y solo tiene sentido cuando se está
     // mirando ese mes específico.
-    if(_vdFiltro.modo==='mes'&&_vdFiltro.mes&&f.fecha.slice(0,7)!==_vdFiltro.mes)return false;
+    if(!sinMes&&_vdFiltro.modo==='mes'&&_vdFiltro.mes&&f.fecha.slice(0,7)!==_vdFiltro.mes)return false;
     if(q&&!normTxt(f.nombre||'').includes(q))return false;
     return true;
   });
@@ -17883,8 +17917,19 @@ function vdRenderChart(){
   const max=Math.max(...datos.map(d=>d.valor),0.1);
   box.innerHTML=datos.map(d=>`<div class="cbar-row"><span class="cbar-lbl">${d.label}</span><span class="cbar-track"><span class="cbar-fill" style="width:${Math.max(3,Math.round(d.valor/max*100))}%"></span></span><span class="cbar-val">${d.valor} u</span></div>`).join('');
 }
+function vdRenderDias(){
+  const filas=vdFiltrados(true);
+  document.querySelectorAll('#vd-dias button').forEach(b=>{
+    const fecha=vdFechaCL(b.dataset.dia==='ayer'?1:0);
+    const total=filas.reduce((s,f)=>s+(f.fecha===fecha?(f.unidades||0):0),0);
+    const dia=DIAS[(new Date(fecha+'T00:00:00').getDay()+6)%7];
+    b.innerHTML='<span>'+(b.dataset.dia==='ayer'?'Ayer':'Hoy')+' · '+dia+' '+fecha.slice(8,10)+'/'+fecha.slice(5,7)+'</span><b>'+(_vdOk?(Math.round(total*100)/100)+' u':'—')+'</b>';
+    b.setAttribute('aria-pressed',String(_vdFiltro.dia===b.dataset.dia));
+  });
+}
 function vdRenderLista(){
-  const filas=vdFiltrados();
+  const fechaDia=_vdFiltro.dia?vdFechaCL(_vdFiltro.dia==='ayer'?1:0):'';
+  const filas=fechaDia?vdFiltrados(true).filter(f=>f.fecha===fechaDia):vdFiltrados();
   const box=document.getElementById('vd-list');
   const porSku={};
   filas.forEach(f=>{
@@ -17893,16 +17938,17 @@ function vdRenderLista(){
   });
   const lista=Object.keys(porSku).map(sku=>({sku,...porSku[sku]})).sort((a,b)=>b.total-a.total);
   let rangoLbl=' en el rango';
-  if(_vdFiltro.modo==='mes'&&_vdFiltro.mes){
+  if(fechaDia)rangoLbl=' '+_vdFiltro.dia;
+  else if(_vdFiltro.modo==='mes'&&_vdFiltro.mes){
     const mm=+_vdFiltro.mes.slice(5,7),y=_vdFiltro.mes.slice(0,4);
     rangoLbl=' en '+(VD_MESES[mm-1]||'').toLowerCase()+' de '+y;
   }
   document.getElementById('vd-lbl').textContent=lista.length+' producto'+(lista.length===1?'':'s')+' vendido'+(lista.length===1?'':'s')+rangoLbl;
   if(!lista.length){box.innerHTML='<div class="vc-empty">Sin ventas para este filtro.</div>';return;}
   const max=Math.max(...lista.map(l=>l.total),0.1);
-  box.innerHTML=lista.slice(0,100).map(l=>`<div class="cbar-row" data-vd-sku="${l.sku}" style="cursor:pointer"><span class="cbar-lbl" title="${(l.nombre||'').replace(/"/g,'&quot;')}">${l.nombre||l.sku}</span><span class="cbar-track"><span class="cbar-fill" style="width:${Math.max(3,Math.round(l.total/max*100))}%;background:var(--rojo)"></span></span><span class="cbar-val">${Math.round(l.total*10)/10} u</span></div>`).join('');
+  box.innerHTML=lista.slice(0,100).map(l=>`<div class="cbar-row" data-vd-sku="${l.sku}" style="cursor:pointer"><span class="cbar-lbl" title="${(l.nombre||'').replace(/"/g,'&quot;')}">${l.nombre||l.sku}</span><span class="cbar-track"><span class="cbar-fill" style="width:${Math.max(3,Math.round(l.total/max*100))}%;background:var(--rojo)"></span></span><span class="cbar-val">${fechaDia?Math.round(l.total*100)/100:Math.round(l.total*10)/10} u</span></div>`).join('');
 }
-function vdRender(){vdActualizarNavSemana();vdRenderChart();vdRenderLista();}
+function vdRender(){vdActualizarNavSemana();vdRenderDias();vdRenderChart();vdRenderLista();}
 // ===================== BONIFICADOS (ranking de proveedores) =====================
 function bnAbrir(){
   document.getElementById('mas-ov').classList.add('hidden');
@@ -18253,9 +18299,16 @@ document.getElementById('vd-cerrar').onclick=()=>cerrarModal('vd-ov');
 document.getElementById('vd-sector').onchange=e=>{_vdFiltro.sector=e.target.value;vdRender();};
 document.getElementById('vd-proveedor').onchange=e=>{_vdFiltro.proveedor=e.target.value;vdRender();};
 document.getElementById('vd-mes').onchange=e=>{_vdFiltro.mes=e.target.value;vdRender();};
+document.getElementById('vd-dias').addEventListener('click',ev=>{
+  const btn=ev.target.closest('button[data-dia]');
+  if(!btn)return;
+  _vdFiltro.dia=_vdFiltro.dia===btn.dataset.dia?'':btn.dataset.dia;
+  vdRenderDias();vdRenderLista();
+});
 document.getElementById('vd-modo').addEventListener('click',ev=>{
   const btn=ev.target.closest('button[data-modo]');
   if(!btn)return;
+  _vdFiltro.dia='';
   document.querySelectorAll('#vd-modo button').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
   _vdFiltro.modo=btn.dataset.modo;
