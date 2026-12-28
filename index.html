@@ -1118,6 +1118,17 @@ input[type=number]{width:64px;font-weight:500}
 .provday .pd-prov-row-clickable:active{background:var(--paper)}
 .provday .pd-prov-caret{flex:none;font-size:12px;color:var(--muted);transition:transform .15s ease}
 .provday .pd-prov-row-open .pd-prov-caret{transform:rotate(180deg)}
+.provday .pd-prov-pedir{cursor:pointer;-webkit-tap-highlight-color:transparent;border-left:5px solid var(--line);padding:12px 12px !important;min-height:56px}
+.provday .pd-prov-pedir-act{border-left-color:var(--action,#176197)}
+.provday .pd-prov-pedir:active{background:var(--paper)}
+.provday .pd-prov-pedir .pd-prov-nom{font-size:17px;font-weight:700}
+.provday .pd-prov-badge{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:64px;padding:5px 8px;border-radius:12px;background:var(--action,#176197);color:#fff;font-size:22px;font-weight:800;line-height:1}
+.provday .pd-prov-badge small{font-size:10px;font-weight:600;margin-top:2px;letter-spacing:.2px}
+.provday .pd-prov-badge-0{background:#ECECEC;color:#777}
+.provday .pd-prov-pedir .pd-prov-caret{font-size:26px;color:var(--muted);margin-left:2px}
+#tab-inicio .provday .pd-prov-pedir{border-left:5px solid var(--border-light) !important;padding:12px 8px 12px 12px !important}
+#tab-inicio .provday .pd-prov-pedir-act{border-left-color:var(--action,#176197) !important}
+#tab-inicio .provday .pd-prov-pedir .pd-prov-nom{font-size:17px !important;font-weight:700 !important}
 .provday .pd-prov-detalle{background:var(--paper);border:1px solid var(--line);border-top:none;border-radius:0 0 2px 2px;margin:-6px 0 6px;padding:2px 10px 6px}
 .provday .pd-prov-detalle:last-child{margin-bottom:0}
 .provday .pd-prod-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line2);font-size:12px}
@@ -1310,6 +1321,12 @@ html.modo-bliss #prov-all{font-size:16px}
 .card-stats .cstat{display:flex;align-items:center;gap:3px;line-height:1}
 .card-stats .cstat-label{color:var(--muted);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
 .card-stats .cstat-stock{font-weight:700;color:var(--ink)}
+/* .stk-val: el número/valor de STK en sí (tarjeta y vista de filas). .stk-tocable solo se
+   agrega cuando el producto tiene un formato de empaque real (it.fmt>1) — subrayado punteado
+   como pista de que se puede tocar para alternar entre unidades y cajas/displays (ver
+   toggleStockPacks). Sin esta clase, el número queda igual que siempre, sin ninguna pista de
+   interacción — no todos los productos tienen empaque definido. */
+.stk-tocable{cursor:pointer;text-decoration:underline dotted;text-underline-offset:2px;-webkit-tap-highlight-color:transparent}
 .card-stepper{flex:0 0 auto;min-width:78px;display:flex;align-items:center;box-sizing:border-box}
 .tdc{text-align:center!important;padding-left:2px!important;padding-right:2px!important}
 .prod-name-wrap{display:flex;align-items:flex-start;gap:3px;min-width:0}
@@ -1388,6 +1405,9 @@ html:has(#rk-ov.rk-teclado:not(.hidden)) .toast.show{transform:translateX(-50%) 
 .pend-badge{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;color:var(--muted);border:1px dashed var(--line);border-radius:var(--r-sm);padding:1px 6px;margin-top:2px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cambio-badge .sep{color:var(--muted);font-weight:400}
 .cambio-badge .pedir{color:var(--verde)}
+/* Motivo de alerta especial (San Jorge / panes Ideal-Castaño, ver vcEntroVentanaAlerta) — texto
+   más largo que "Cambio: -N", así que a diferencia del resto de .cambio-badge sí puede envolver. */
+.cambio-badge .motivo-venc{display:block;white-space:normal;max-width:140px;margin-top:2px}
 .cat-combo{position:relative;flex:1;min-width:0}
 .cat-combo-input{width:100%;padding:11px 34px 11px 10px;border:1px solid var(--border-control);border-radius:var(--r-sm);font-size:14px;background:#fff;color:var(--text);cursor:pointer}
 .cat-combo-input:focus{outline:none;border-color:var(--wa)}
@@ -1463,6 +1483,17 @@ html:has(#rk-ov.rk-teclado:not(.hidden)) .toast.show{transform:translateX(-50%) 
 .qword{font-size:12px;color:var(--muted);font-weight:500;white-space:normal;text-align:right;max-width:78px}
 .qword.gold{color:var(--gold)}
 .qpacks{font-size:12px;color:var(--gold);font-weight:700;white-space:normal;text-align:right;max-width:78px}
+/* Atajo "mínimo de pedido" por fila (ver mpToggleHTML/toggleMinimoPedido) — botón chico junto
+   al qword, discreto (mismo tono que .qword) para no competir visualmente con el stepper. */
+.mp-toggle-btn{border:none;background:none;padding:2px;margin-top:2px;line-height:0;color:var(--muted);cursor:pointer;flex:0 0 auto;-webkit-tap-highlight-color:transparent;align-self:flex-end}
+.mp-toggle-btn:active{color:var(--gold)}
+/* .mp-panel: acordeón colapsado por defecto, ocupa el ancho completo de la fila cuando se abre
+   (vive como último hijo de .card-cell, fuera de .card-row/.fila-row) — mismo contenido que
+   _gpFilaConfig() en Gestionar proveedores/Ficha de producto, solo con un fondo propio para
+   distinguirlo del resto de la fila. */
+.mp-panel{margin-top:8px;padding:10px;border-radius:var(--r-md);background:var(--paper);border:1.5px solid var(--line)}
+.mp-panel.hidden{display:none}
+.mp-panel .fp-row{padding:0}
 .row-urgent{box-shadow:inset 3px 0 0 var(--rojo-soft)}
 /* Estado de fila en versión pastel: el color vive en el borde izquierdo y en un chip suave,
    no en un fondo saturado que compita con el nombre del producto. */
@@ -4758,8 +4789,16 @@ async function cargarVencidosPendientes(forzar){
     if(dia)j={ok:true,lotes:dia.lotes};
     else{const res=await fetch(SYNC_URL+(SYNC_URL.indexOf('?')<0?'?':'&')+'action=vencimientos&compacto=1');j=await res.json();if(j&&j.ok)j.lotes=(j.lotes||[]).filter(_sinPanCastano);}
     if(j&&j.ok){
-      const mapVenc={}, mapRet={}, sjAviso=[];
+      const mapVenc={}, mapRet={}, mapMotivo={}, sjAviso=[];
       (j.lotes||[]).forEach(l=>{
+        // Motivo de alerta (San Jorge / pan de Ideal dentro de su ventana, ver vcEntroVentanaAlerta): se queda el lote más urgente.
+        if(l.estado!=='Revisado'&&vcEntroVentanaAlerta(l)){
+          const dias=_diasVenc(l.fechaVencimiento),sj=String(l.categoria||'').trim().toUpperCase()==='SAN JORGE',ant=mapMotivo[l.sku];
+          if(!ant||dias<ant.dias){
+            const cuando=dias<0?('venció hace '+Math.abs(dias)+' día'+(dias===-1?'':'s')):dias===0?'vence hoy':dias===1?'vence mañana':('vence en '+dias+' días');
+            mapMotivo[l.sku]={dias,texto:(sj&&l.informadoVendedor)?('✓ San Jorge — informado al vendedor el '+_isoCorto(l.informadoVendedor)+' — '+cuando):('⚠️ '+(sj?'San Jorge':'Pan Ideal')+' — '+cuando+' — '+(sj?'nota de crédito':'gestionar'))};
+          }
+        }
         // San Jorge: lotes que vencen en 7 días o menos, para avisar al vendedor al armar el pedido (nota de crédito).
         if(String(l.categoria||'').trim().toUpperCase()==='SAN JORGE'&&l.estado!=='Retirado'&&l.estado!=='Revisado'){
           const dias=_diasVenc(l.fechaVencimiento);
@@ -4774,6 +4813,7 @@ async function cargarVencidosPendientes(forzar){
       VENCIDOS_POR_SKU=mapVenc;
       LOTES_SJ_AVISO=sjAviso;
       RETIRADOS_POR_SKU=mapRet;
+      MOTIVOS_POR_SKU=mapMotivo;
       _vencPendTs=Date.now();
       render();   // refresca la tabla/tarjeta con los datos ya cargados
     }
@@ -4808,6 +4848,28 @@ function rcExigeVencimiento(it){
 }
 function vencidoDe(it){return VENCIDOS_POR_SKU[it.ref]||0;}
 function retiradoDe(it){return RETIRADOS_POR_SKU[it.ref]||0;}
+// Ventanas de alerta especiales (mismo criterio que el backend, aplicarReglaUltimoLoteIdealCastano
+// / config_vida_util): San Jorge entra a gestión 7 días antes de vencer; los panes de Ideal y Pan
+// Castaño (it.sector==='PANADERIA', la misma clasificación que ya usa el catálogo — snacks/confites
+// de esos mismos proveedores, ej. Takis/Chips/Gansito, NO entran en esta regla) recién 1 día antes.
+// Devuelve null si el lote no tiene ventana especial (sigue el flujo genérico de siempre).
+function vcVentanaAlertaEspecial(l){
+  const cat=(l.categoria||'').trim().toUpperCase();
+  if(cat==='SAN JORGE')return 7;
+  if(cat==='IDEAL'){
+    const it=(DB.items||[]).find(x=>x.ref===l.sku);
+    if(it&&it.sector==='PANADERIA')return 1;
+  }
+  return null;
+}
+function vcEntroVentanaAlerta(l){
+  const ventana=vcVentanaAlertaEspecial(l);
+  if(ventana==null)return false;
+  const dias=_diasVenc(l.fechaVencimiento);
+  return dias!=null&&dias<=ventana;
+}
+let MOTIVOS_POR_SKU={};
+function motivoVencDe(it){const m=MOTIVOS_POR_SKU[it.ref];return m?m.texto:null;}
 
 // Las unidades vencidas aún sin retirar (vencidoDe) salen de la CANTIDAD ORIGINAL del lote, que no baja con las ventas: si el lote
 // era de 10 y hoy quedan 2 en el estante, no hay 10 para cambiar sino 2. Por eso en productos con control de stock se limita a
@@ -4853,7 +4915,7 @@ function analyze(it){const rate=rateOf(it),tracked=it.track&&it.stock!=null,esCa
   // 'Retirado' YA se descontó de verdad en Loyverse al presionar "Retirar" (ver accionRevisarLote
   // en el Worker), así que it.stock ya viene neto de esa parte — restarla de nuevo acá para el
   // número de "stock disponible" mostrado sería descontarla dos veces.
-  return{rate,cov,status,sug,tracked,trend:trendOf(it),vencido:paraCambioTotal,vencidoNoDescontadoAun:vencidoResta};}
+  return{rate,cov,status,sug,tracked,trend:trendOf(it),vencido:paraCambioTotal,vencidoNoDescontadoAun:vencidoResta,motivoVenc:motivoVencDe(it)};}
 const SO={urgente:0,pedir:1,sinstock:2,ok:3,sobre:4};const SL={urgente:'Urgente',pedir:'Pedir',ok:'OK',sobre:'Sobrestock',sinstock:'Ref.'};
 // Un producto pertenece al proveedor "p" si: 1) su proveedor real principal coincide
 // (it.proveedorNombre) — fuente correcta y la que se prioriza siempre que exista — o 2) "p"
@@ -4955,7 +5017,87 @@ function qOf(it,a){return (it.ref in state.edits)?state.edits[it.ref]:0;}
 function packsOf(it,u){return it.fmt>1?Math.round(u/it.fmt):u;}
 function plural(w,n){return (w==='u'||w==='kg')?w:(n===1?w:w+'s');}
 function labelFor(it,b){return it.fmt>1?`${plural(it.word,b||2)} · ${(b||0)*it.fmt} u`:(multOf(it)>1?`de a ${multOf(it)} u`:'unidades');}
-function onQty(inp){const ref=inp.dataset.ref,fmt=+inp.dataset.fmt;let b=Math.max(0,parseInt(inp.value)||0);state.edits[ref]=b*fmt;const cell=inp.closest('.qcell');cell.querySelector('.qstep').classList.toggle('has',b>0);const it=DB.items.find(i=>i.ref===ref);const qw=cell.querySelector('.qword');if(qw&&it)qw.textContent=labelFor(it,b);
+// Productos cuyo STK se está mostrando en su formato de empaque (caja/display, según
+// it.fmt/it.word) en vez de unidades sueltas — toggle por producto al tocar el número, ver
+// toggleStockPacks. Estado solo en memoria (no persiste al recargar, a propósito: es una
+// conveniencia de "vistazo rápido", no una preferencia que valga la pena guardar).
+const STK_EN_PACKS=new Set();
+// HTML del valor de STK de un producto — extraído de rowHTML para poder reusarlo también desde
+// toggleStockPacks (actualiza in-place sin repintar toda la fila, mismo criterio que
+// toggleFavorito: evita perder el scroll de la lista).
+// Convierte N unidades a "cajas/displays llenos + resto en unidades" (ej. 33 u con 1 caja=10 u
+// -> "3 cajas + 3 u"), en vez de packsOf() (que REDONDEA a la caja más cercana y esconde el
+// resto — reportado: con 3 cajas llenas y 3 unidades sueltas mostraba "3.3 cajas", un número que
+// no representa nada físico contable). Math.floor, no round: acá interesa cuántas cajas están
+// REALMENTE completas, no la más cercana.
+function packsConResto(it,n){
+  const packs=Math.floor(n/it.fmt);
+  const resto=Math.round((n-packs*it.fmt)*100)/100;
+  return {packs,resto};
+}
+// Abreviatura de la palabra de empaque SOLO para el toggle de STK en packs — esa columna
+// (.fila-col en vista-filas) es angosta y de ancho fijo (white-space:nowrap;overflow:hidden,
+// sin elipsis), así que "3 cajas + 3 u" queda cortado por ambos lados (reportado con captura:
+// se veía "cajas + 5"/"displays + :" en vez del número completo). No toca it.word en ningún
+// otro lugar (carrito, WhatsApp, etc.) donde sí sobra espacio y conviene la palabra completa.
+const ABREV_PACK={caja:'cj',display:'disp'};
+function abrevPalabraPack(w){
+  const key=String(w||'').toLowerCase();
+  return ABREV_PACK[key]||key.slice(0,4);
+}
+function stockDisplayHTML(it,a){
+  if(it.stock==null)return '<span style="color:var(--azul)">s/c</span>';
+  const enPacks=STK_EN_PACKS.has(it.ref)&&it.fmt>1;
+  const fmtN=n=>{
+    if(!enPacks)return fmt.format(n);
+    const {packs,resto}=packsConResto(it,n);
+    const abreviado=`${fmt.format(packs)}${abrevPalabraPack(it.word)}`+(resto>0?`+${fmt.format(resto)}u`:'');
+    const completo=`${fmt.format(packs)} ${plural(it.word,packs)}`+(resto>0?` + ${fmt.format(resto)} u`:'');
+    return `<span title="${completo}">${abreviado}</span>`;
+  };
+  const restaAun=a.vencidoNoDescontadoAun||0;
+  if(restaAun>0){
+    const disp=it.stock-restaAun;
+    if(disp<=0)return `<span style="color:var(--rojo);font-weight:700">-${fmtN(restaAun)}</span>`;
+    return `<span style="color:var(--ambar);font-weight:700">${fmtN(disp)}</span>`;
+  }
+  return fmtN(it.stock);
+}
+// Alterna, para ESE producto puntual, si su STK se muestra en unidades o en cajas/displays —
+// solo tiene sentido si el producto tiene un formato de empaque definido (it.fmt>1); en
+// productos sin empaque (it.fmt<=1) el número de STK ni siquiera queda tocable, ver rowHTML.
+function toggleStockPacks(ref){
+  const it=(DB.items||[]).find(i=>i.ref===ref);
+  if(!it||!(it.fmt>1))return;
+  if(STK_EN_PACKS.has(ref))STK_EN_PACKS.delete(ref);else STK_EN_PACKS.add(ref);
+  const a=analyze(it);
+  const html=stockDisplayHTML(it,a);
+  document.querySelectorAll('.card-cell[data-ref="'+CSS.escape(ref)+'"] .stk-val').forEach(el=>{el.innerHTML=html;});
+}
+async function onQty(inp){const ref=inp.dataset.ref,fmt=+inp.dataset.fmt;let b=Math.max(0,parseInt(inp.value)||0);state.edits[ref]=b*fmt;const cell=inp.closest('.qcell');cell.querySelector('.qstep').classList.toggle('has',b>0);const it=DB.items.find(i=>i.ref===ref);const qw=cell.querySelector('.qword');if(qw&&it)qw.textContent=labelFor(it,b);
+  // Producto que NO es del proveedor activo (se encontró buscándolo): antes de agregarlo se
+  // advierte que también quedará asignado a ese proveedor (proveedor extra real, mismo mecanismo
+  // que Ficha de producto/Recepción) y se pide confirmar — antes se asignaba en silencio y el
+  // aviso llegaba recién después. Si se cancela, la cantidad vuelve a 0 y no se asigna nada. La
+  // confirmación se pide una sola vez por producto+proveedor y sesión (no en cada +/-).
+  // En Los Cumpas el proveedor principal suele venir solo como texto (it.prov).
+  const provIt=it&&(it.proveedorNombre||(it.prov!=='SIN CATEGORÍA'?it.prov:''));
+  if(it&&b>0&&!state.allProv&&state.prov&&provIt&&!esDelProveedor(it,state.prov)){
+    state._provExtraOk=state._provExtraOk||{};
+    const clave=ref+'|'+state.prov;
+    if(!state._provExtraOk[clave]){
+      const ok=await dlgConfirm('⚠️ Este producto es de "'+provIt+'".\n\nAl agregarlo al pedido de "'+state.prov+'", también quedará asignado a "'+state.prov+'" como proveedor del producto.\n\n¿Quieres agregarlo?');
+      if(!ok){
+        inp.value=0;state.edits[ref]=0;
+        cell.querySelector('.qstep').classList.remove('has');
+        if(qw)qw.textContent=labelFor(it,0);
+        renderOrder();renderScale();persistUI();refrescarChipsPedido();
+        return;
+      }
+      state._provExtraOk[clave]=true;
+    }
+    agregarProveedorExtraSiFalta(it,state.prov);
+  }
   // Aviso único por sesión: la primera vez que se toca la cantidad de un producto que ya
   // tiene un pedido pendiente a otro proveedor, para no interrumpir en cada click de +/-.
   if(it&&b>0&&!state.pendWarned[ref]){
@@ -4982,6 +5124,45 @@ function refrescarChipsPedido(){
   });
 }
 function stepQty(btn){const cell=btn.closest('.qcell');const inp=cell.querySelector('.qty-in');const st=+inp.dataset.step||1;inp.value=Math.max(0,(parseInt(inp.value)||0)+(+btn.dataset.d)*st);onQty(inp);}
+// Agrega automáticamente el proveedor activo como proveedor extra real del producto (tabla
+// producto_proveedor_id vía agregar_proveedor_id_extra) cuando se agrega al carrito un producto
+// que no pertenece a ese proveedor — mismo mecanismo/acción que ya usan Ficha de producto
+// (index.html, pestaña Proveedores) y Recepción de stock, disparado aquí sin que el usuario
+// tenga que ir a otra pantalla a hacerlo a mano.
+async function agregarProveedorExtraSiFalta(it,provNombre){
+  state._provExtraEnCurso=state._provExtraEnCurso||new Set();
+  if(state._provExtraEnCurso.has(it.ref))return;
+  state._provExtraEnCurso.add(it.ref);
+  try{
+    // El catálogo _psProveedores solo se carga de forma perezosa al abrir Ficha de producto,
+    // Recepción o Gestionar proveedores — si el usuario arma un pedido sin haber pasado por
+    // ninguna de esas pantallas, aún no está cargado. psCargarListas() ya es idempotente
+    // (_psCargado) así que pedirlo acá no cuesta nada si ya estaba.
+    await psCargarListas();
+    const provObj=(_psProveedores||[]).find(p=>p.nombre===provNombre);
+    if(!provObj)return;
+    const r=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'agregar_proveedor_id_extra',payload:{sku:it.ref,proveedor_id:Number(provObj.id)}})});
+    const j=await r.json();
+    if(j&&j.ok){
+      it.proveedorIdsExtra=it.proveedorIdsExtra||[];
+      if(!it.proveedorIdsExtra.includes(Number(provObj.id)))it.proveedorIdsExtra.push(Number(provObj.id));
+      it.proveedorIdsTodos=(it.proveedorIdsTodos||[]).includes(Number(provObj.id))?it.proveedorIdsTodos:[...(it.proveedorIdsTodos||[]),Number(provObj.id)];
+      it.proveedorNombresExtra=it.proveedorNombresExtra||[];
+      if(!it.proveedorNombresExtra.includes(provNombre))it.proveedorNombresExtra.push(provNombre);
+      showToast('Agregado — ahora '+it.nombre+' también se pide a '+provNombre);
+      render();
+    }else{
+      // Ya se le advirtió y confirmó al usuario que el producto se asignaría — si no se pudo,
+      // se avisa (y se vuelve a pedir confirmar en el próximo intento) en vez de fallar callado.
+      if(state._provExtraOk)delete state._provExtraOk[it.ref+'|'+provNombre];
+      showToast('No se pudo asignar '+it.nombre+' a '+provNombre+': '+((j&&j.error)||'error del servidor'));
+    }
+  }catch(e){
+    if(state._provExtraOk)delete state._provExtraOk[it.ref+'|'+provNombre];
+    showToast('No se pudo asignar el producto a '+provNombre+' (sin conexión). El pedido sigue armado.');
+  }
+  finally{state._provExtraEnCurso.delete(it.ref);}
+}
 function ccuMixedPacks(){let p=0;itemsForCategoria('CCU').forEach(it=>{if(it.scale==='ccu_ret'){const a=analyze(it);p+=Math.ceil(qOf(it,a)/it.fmt);}});return p;}
 function ccuTierIdx(packs){const b=SCALES.ccu_ret.breaks;let idx=0;for(let i=0;i<b.length;i++)if(packs>=b[i])idx=i;return idx;}
 function tierCostUn(it){if(it.scale==='ccu_ret'){return SCALES.ccu_ret.cost[it.role||'otros'][ccuTierIdx(ccuMixedPacks())];}if(it.scale&&SCALES[it.scale]){const a=analyze(it);const packs=Math.ceil(qOf(it,a)/it.fmt);const t=SCALES[it.scale].tiers.find(t=>packs>=t.min&&packs<=t.max);return t?t.c:(it.coste||0);}return it.coste||0;}
@@ -5456,20 +5637,20 @@ function rowHTML(it,a,f){const cant=qOf(it,a);
   // presionar "Retirar" — it.stock ya viene neto de esa parte. Restar a.vencido (que incluye lo
   // ya retirado) sobre un it.stock que YA es neto duplicaba el descuento (ej.: Loyverse 2 real
   // se mostraba como 1).
-  const statStock=(()=>{
-    if(it.stock==null)return '<span style="color:var(--azul)">s/c</span>';
-    const restaAun=a.vencidoNoDescontadoAun||0;
-    if(restaAun>0){
-      const disp=it.stock-restaAun;
-      if(disp<=0)return `<span style="color:var(--rojo);font-weight:700">-${fmt.format(restaAun)}</span>`;
-      return `<span style="color:var(--ambar);font-weight:700">${fmt.format(disp)}</span>`;
-    }
-    return fmt.format(it.stock);
-  })();
+  const statStock=stockDisplayHTML(it,a);
+  // Tocable solo si el producto tiene un formato de empaque real (caja/display) definido —
+  // alterna esa fila puntual entre unidades y cajas/displays (ver toggleStockPacks).
+  const stkTocable=it.fmt>1;
+  const stkOnclick=stkTocable?`event.stopPropagation();toggleStockPacks('${it.ref}')`:'';
+  const stkCls='stk-val';
+  const packBtn='';
   // Indicador "Cambio: -N | Pedir: +N" junto al selector de cantidad — aparece siempre que
   // haya unidades pendientes de cambio con proveedor, aunque lo que haya que pedir sea 0.
-  const cambioLine=a.vencido>0
-    ?`<div class="cambio-badge">${palCambio(it.prov)}: -${fmt.format(a.vencido)}${a.sug>0?` <span class="sep">|</span> <span class="pedir">Pedir: +${fmt.format(a.sug)}</span>`:''}</div>`
+  // a.motivoVenc (San Jorge ≤7 días / panes Ideal-Castaño ≤1 día, ver vcEntroVentanaAlerta) se
+  // agrega como línea aparte dentro del mismo badge — puede aparecer solo (producto todavía no
+  // llega a "Vencido"/"Retirado", solo entró a su ventana de alerta) o junto al texto de Cambio.
+  const cambioLine=(a.vencido>0||a.motivoVenc)
+    ?`<div class="cambio-badge">${a.vencido>0?`${palCambio(it.prov)}: -${fmt.format(a.vencido)}${a.sug>0?` <span class="sep">|</span> <span class="pedir">Pedir: +${fmt.format(a.sug)}</span>`:''}`:''}${a.motivoVenc?`<span class="motivo-venc">${a.motivoVenc}</span>`:''}</div>`
     :'';
   // Aviso de "ya pedido a otro proveedor" — evita pedidos duplicados (ver marcarPedidoRealizado).
   const pend=pendienteDe(it);
@@ -5493,10 +5674,14 @@ function rowHTML(it,a,f){const cant=qOf(it,a);
       .find(nombre=>nombre&&nombre!==state.prov);
     if(otro)extraProvBadge=`<span class="pend-badge" title="También se puede pedir a ${otro}">↳ también: ${otro}</span>`;
   }
+  // Acordeón de "mínimo de pedido" (ver mpToggleHTML/toggleMinimoPedido) — mismo panel colapsado
+  // en las 2 vistas, vive como último hijo de .card-cell para poder tomar el ancho completo de
+  // la fila cuando se abre, sin desarmar el maquetado de arriba.
+  const mpPanel=`<div class="mp-panel hidden" data-mp-panel-ref="${it.ref}"></div>`;
   if(document.documentElement.classList.contains('vista-filas')){
     // Pantallas grandes (BlissOS/monitor táctil): formato de fila tipo planilla — mismos
     // datos que la tarjeta (arriba), reutilizados tal cual, solo en otro maquetado.
-    const stepper=`<div class="qcell"><div class="qstep ${cant>0?'has':''}"><button class="qbtn" data-d="-1">−</button><input class="qty-in" inputmode="numeric" pattern="[0-9]*" value="${bundles}" data-ref="${it.ref}" data-fmt="${it.fmt}" data-step="${inStep(it)}"><button class="qbtn" data-d="1">+</button></div><span class="qword ${(it.fmt>1||multOf(it)>1)?'gold':''}">${labelFor(it,bundles)}</span></div>`;
+    const stepper=`<div class="qcell"><div class="qstep ${cant>0?'has':''}"><button class="qbtn" data-d="-1">−</button><input class="qty-in" inputmode="numeric" pattern="[0-9]*" value="${bundles}" data-ref="${it.ref}" data-fmt="${it.fmt}" data-step="${inStep(it)}"><button class="qbtn" data-d="1">+</button></div><span class="qword ${(it.fmt>1||multOf(it)>1)?'gold':''}">${labelFor(it,bundles)}</span>${mpToggleHTML(it.ref)}</div>`;
     return `<div data-ref="${it.ref}" class="card-cell ${rowEstadoCls(a)}${qOf(it,a)>0?' row-en-carrito':''}" title="${tooltip}">`+
       `<div class="fila-row">`+
         `<div class="fila-thumb">${thumb}</div>`+
@@ -5506,11 +5691,12 @@ function rowHTML(it,a,f){const cant=qOf(it,a);
           `<span class="fila-prov">${nombreProveedorVisual(it)}</span>`+pendBadge+extraProvBadge+
         `</div>`+
         `<div class="fila-precios"><span class="fila-venta">${precioVal}</span><span class="fila-costo">${costoVal}</span><span class="fila-margen ${mgCls}">${mgVal}</span>${abcBadge}</div>`+
-        `<div class="fila-col"><span class="fila-lbl">STK</span><span class="stk-val" onclick="event.stopPropagation();stkToque('${it.ref}')">${statStock}</span></div>`+
+        `<div class="fila-col"><span class="fila-lbl">STK</span><span class="${stkCls}" onclick="event.stopPropagation();stkToque('${it.ref}')">${statStock}</span>${packBtn}</div>`+
         `<div class="fila-col"><span class="fila-lbl">VTA</span><span><span class="trend ${a.trend.k}">${a.trend.t}</span> ${fmt.format(ventasPeriodo)}</span></div>`+
         `<div class="fila-col" style="color:${covColor(a)}"><span class="fila-lbl">COB</span><span>${covTxt}</span></div>`+
         `<div class="fila-pedir">${pedidoInfo}${stepper}</div>`+
       `</div>`+
+      mpPanel+
     `</div>`;
   }
   return `<div data-ref="${it.ref}" class="card-cell ${rowEstadoCls(a)}${qOf(it,a)>0?' row-en-carrito':''}" title="${tooltip}">`+
@@ -5521,13 +5707,14 @@ function rowHTML(it,a,f){const cant=qOf(it,a);
         `<div class="prod-meta">${nombreProveedorVisual(it)}</div>`+pendBadge+extraProvBadge+
         priceLine+
         `<div class="card-stats">`+
-          `<span class="cstat cstat-stock"><span class="cstat-label">STK</span> <span class="stk-val" onclick="event.stopPropagation();stkToque('${it.ref}')">${statStock}</span></span>`+
+          `<span class="cstat cstat-stock"><span class="cstat-label">STK</span> <span class="${stkCls}" onclick="event.stopPropagation();stkToque('${it.ref}')">${statStock}</span>${packBtn}</span>`+
           `<span class="cstat"><span class="trend ${a.trend.k}">${a.trend.t}</span><span class="cstat-label">VTA</span> ${fmt.format(ventasPeriodo)}</span>`+
           `<span class="cstat cstat-cov" style="color:${covColor(a)}"><span class="cstat-label" style="color:inherit">COB</span> ${covTxt}</span>`+
         `</div>`+
       `</div>`+
-      `<div class="card-stepper">${pedidoInfo}<div class="qcell"><div class="qstep ${cant>0?'has':''}"><button class="qbtn" data-d="-1">−</button><input class="qty-in" inputmode="numeric" pattern="[0-9]*" value="${bundles}" data-ref="${it.ref}" data-fmt="${it.fmt}" data-step="${inStep(it)}"><button class="qbtn" data-d="1">+</button></div><span class="qword ${(it.fmt>1||multOf(it)>1)?'gold':''}">${labelFor(it,bundles)}</span></div></div>`+
+      `<div class="card-stepper">${pedidoInfo}<div class="qcell"><div class="qstep ${cant>0?'has':''}"><button class="qbtn" data-d="-1">−</button><input class="qty-in" inputmode="numeric" pattern="[0-9]*" value="${bundles}" data-ref="${it.ref}" data-fmt="${it.fmt}" data-step="${inStep(it)}"><button class="qbtn" data-d="1">+</button></div><span class="qword ${(it.fmt>1||multOf(it)>1)?'gold':''}">${labelFor(it,bundles)}</span>${mpToggleHTML(it.ref)}</div></div>`+
     `</div>`+
+    mpPanel+
   `</div>`;
 }
 function tableScrollEl(){const tb=document.getElementById('ptbody');return tb?tb.closest('.tbl-scroll'):null;}
@@ -5719,8 +5906,30 @@ function colorForProv(prov){
   for(let i=0;i<s.length;i++){h=(h*31+s.charCodeAt(i))>>>0;}
   return CART_PROV_PALETTE[h%CART_PROV_PALETTE.length];
 }
+// Botón "⚙" por fila — atajo rápido para cambiar el mínimo de pedido de ESE producto sin salir
+// de Armar pedido (antes había que entrar a la Ficha completa, 4 pasos). Abre/cierra un acordeón
+// colapsado (ver toggleMinimoPedido) que reusa TAL CUAL _gpFilaConfig(it) — el mismo editor
+// Und/Caja/Display + stepper ya usado en Gestionar proveedores → Configuración y en la Ficha del
+// producto, con el mismo autoguardado (_gpCfgOnClick/_gpCfgOnChange/_gpGuardarMultiplo,
+// delegados en #ptbody más abajo) — nada de lógica nueva, solo un lugar más rápido para llegar
+// a ella.
 function mpToggleHTML(ref){
   return `<button type="button" class="mp-toggle-btn" onclick="event.stopPropagation();toggleMinimoPedido('${ref}')" title="Cambiar mínimo de pedido" aria-label="Cambiar mínimo de pedido"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.3.06-.61.06-.94s-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></button>`;
+}
+// Alterna, para ESE producto puntual, el acordeón de mínimo de pedido. Se pinta PEREZOSO (recién
+// al abrirlo la primera vez, no de entrada en cada fila) — con listas de cientos de productos,
+// prellenar el editor completo en todas las filas ocultas infla el DOM sin necesidad. Un solo
+// acordeón abierto a la vez (mismo criterio que el swipe de líneas en Fiados) para que la lista
+// no crezca sin control si se van abriendo varios sin cerrar.
+function toggleMinimoPedido(ref){
+  const fila=document.querySelector('.card-cell[data-ref="'+CSS.escape(ref)+'"]');
+  const panel=fila&&fila.querySelector('[data-mp-panel-ref]');
+  if(!panel)return;
+  if(!panel.classList.contains('hidden')){panel.classList.add('hidden');return;}
+  document.querySelectorAll('[data-mp-panel-ref]').forEach(p=>{if(p!==panel)p.classList.add('hidden');});
+  const it=(DB.items||[]).find(i=>i.ref===ref);
+  if(it)panel.innerHTML=_gpFilaConfig(it,true);
+  panel.classList.remove('hidden');
 }
 // Tuerca "mínimo de pedido" dentro del carrito: un solo panel abierto a la vez (ref abierta).
 let _mpCartAbierto=null;
@@ -5780,7 +5989,7 @@ function renderOrder(){
       </div>
       ${mpCartGearHTML(l.it.ref)}
       <button class="odel" data-act="del" aria-label="Eliminar"><svg width="16" height="16" viewBox="0 0 24 24" style="vertical-align:-3px" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg></button>
-      <div class="oline-mp${_mpCartAbierto===l.it.ref?'':' hidden'}" data-mp-cart-panel="${l.it.ref}">${_mpCartAbierto===l.it.ref?_gpFilaConfig(l.it):''}</div>
+      <div class="oline-mp${_mpCartAbierto===l.it.ref?'':' hidden'}" data-mp-cart-panel="${l.it.ref}">${_mpCartAbierto===l.it.ref?_gpFilaConfig(l.it,true):''}</div>
     </div>`;
   }).join('');
   html+=soloCambio.map(c=>`<div class="oline oline-cambio-only" data-ref="${c.it.ref}">
@@ -5850,7 +6059,9 @@ function cartMarquesinaReiniciar(){
       if(!it||!panel)return;
       if(_mpCartAbierto===ref){_mpCartAbierto=null;panel.classList.add('hidden');return;}
       document.querySelectorAll('#order-body [data-mp-cart-panel]').forEach(x=>x.classList.add('hidden'));
-      _mpCartAbierto=ref;panel.innerHTML=_gpFilaConfig(it);panel.classList.remove('hidden');
+      _mpCartAbierto=ref;panel.innerHTML=_gpFilaConfig(it,true);panel.classList.remove('hidden');
+      // En la última fila el cuadro se abre debajo de lo visible (la lista del carrito tiene su propio scroll): se lleva a la vista.
+      requestAnimationFrame(()=>{try{panel.scrollIntoView({block:'nearest',behavior:'smooth'});}catch(_){panel.scrollIntoView(false);}});
       return;
     }
     if(ev.target.closest('.oline-mp')){_gpCfgOnClick(ev);return;}
@@ -6099,7 +6310,7 @@ function sonidoGuardado(){
 // misma cada cierto tiempo contra la copia publicada — si detecta una versión distinta,
 // limpia caché, actualiza el Service Worker (si algún día existe uno) y se recarga sola,
 // sin pedirle nada al usuario. No interrumpe si hay algo abierto (un formulario, etc.).
-const APP_VERSION='2026-12-26.1';
+const APP_VERSION='2026-12-28.1';
 (function(){const v=document.getElementById('mas-version');if(v)v.textContent='v'+APP_VERSION;})();
 (function(){
   async function hayAlgoAbierto(){
@@ -9087,6 +9298,12 @@ document.getElementById('stk-menos').onclick=()=>stkPaso(-1);
 document.getElementById('stk-mas').onclick=()=>stkPaso(1);
 document.getElementById('stk-guardar').onclick=stkCorregirGuardar;
 document.getElementById('stk-nuevo').addEventListener('keydown',e=>{if(e.key==='Enter')stkCorregirGuardar();});
+// Delegados para el acordeón de mínimo de pedido dentro de Armar pedido (ver mpToggleHTML/
+// toggleMinimoPedido) — reusa TAL CUAL los manejadores ya factorizados para Gestionar
+// proveedores → Configuración y la Ficha del producto (_gpCfgOnClick/_gpCfgOnChange, más abajo
+// en este archivo — function declaration, con hoisting, así que da igual el orden textual).
+document.getElementById('ptbody').addEventListener('click',_gpCfgOnClick);
+document.getElementById('ptbody').addEventListener('change',_gpCfgOnChange);
 // En Reconteo el nombre es solo informativo — a diferencia de Pedidos, acá NO abre la Ficha,
 // para no interrumpir el flujo de contar/escribir stock por accidente al tocar el nombre.
 const rkState={cat:'',search:'',sort:'nombre',dir:1};
@@ -10925,7 +11142,7 @@ function gpStockTxt(it){
 // producto ya viene en pack) — así también se puede definir un pack donde no existía ninguno
 // (ej. proveedores sin reglas hardcodeadas como Colun). En modo pack aparece además un campito
 // editable "1 caja = [N] und" para decir cuántas unidades trae, en vez de un texto fijo.
-function _gpFilaConfig(it){
+function _gpFilaConfig(it,conGuardar){
   const tienePack=it.fmt>1;
   const modo=tienePack?'pack':'und';
   const val=modo==='pack'?Math.round(it.min/it.fmt):it.min;
@@ -10935,7 +11152,7 @@ function _gpFilaConfig(it){
   const palabra=it.word==='display'?'display':'caja';
   const tieneOverride=!!((DB.multiplosProducto&&DB.multiplosProducto[it.ref])||(DB.empaquesProducto&&DB.empaquesProducto[it.ref]));
   return `
-    <div class="fp-row" data-gp-cfg-ref="${it.ref}" data-gp-cfg-modo="${modo}" data-gp-cfg-palabra="${palabra}" style="flex-direction:column;align-items:stretch;gap:8px">
+    <div class="fp-row" data-gp-cfg-ref="${it.ref}" data-gp-cfg-modo="${modo}" data-gp-cfg-palabra="${palabra}"${conGuardar?' data-gp-cfg-manual="1"':''} style="flex-direction:column;align-items:stretch;gap:8px">
       <span class="k" style="font-weight:500">${it.nombre}</span>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <div class="fc-tabs" style="margin:0;width:auto">
@@ -10955,6 +11172,7 @@ function _gpFilaConfig(it){
         <input type="text" inputmode="numeric" pattern="[0-9]*" data-gp-cfg-empaque value="${tienePack?it.fmt:''}" placeholder="?" style="width:40px;padding:4px 2px;text-align:center;border:1px solid var(--line);border-radius:2px;font-family:'JetBrains Mono';font-size:12px">
         <span>und</span>
       </div>
+      ${conGuardar?`<button type="button" class="mm-save" data-gp-cfg-guardar style="width:100%;margin-top:2px;padding:10px 12px;font-size:14px;background:var(--action,#2E7D32) !important;color:#fff !important;opacity:1 !important;animation:none !important">Guardar</button>`:''}
     </div>`;
 }
 // Manejador de los controles [data-gp-cfg-*] (toggle Und/Caja/Display, stepper, reset) —
@@ -10963,12 +11181,31 @@ function _gpFilaConfig(it){
 function _gpCfgOnClick(ev){
   const fila=ev.target.closest('[data-gp-cfg-ref]');
   if(!fila)return;
+  // "Guardar" (solo en el carrito y en Armar pedido): saca el foco del campo para que se guarde lo escrito y esconde el cuadro.
+  if(ev.target.closest('[data-gp-cfg-guardar]')){
+    const act=document.activeElement;if(act&&act!==document.body&&act.blur)act.blur();
+    clearTimeout(fila._gpCfgDebounceTimer);
+    // Se guarda recién ahora (en estas filas nada se guarda solo). "↺ Automático" también espera a este botón.
+    if(fila.dataset.gpCfgResetPendiente==='1')_gpGuardarMultiplo(fila.dataset.gpCfgRef,fila,0,0,null);
+    else _gpCfgGuardarAhora(fila);
+    const pc=fila.closest('[data-mp-cart-panel]');if(pc){pc.classList.add('hidden');_mpCartAbierto=null;}
+    const pp=fila.closest('[data-mp-panel-ref]');if(pp)pp.classList.add('hidden');
+    return;
+  }
   const btnUnidad=ev.target.closest('[data-gp-cfg-unidad]');
   if(btnUnidad){_gpCfgCambiarUnidad(fila,btnUnidad.dataset.gpCfgUnidad);return;}
   const btnD=ev.target.closest('[data-gp-cfg-d]');
   if(btnD){_gpCfgAjustar(fila,Number(btnD.dataset.gpCfgD));return;}
   const btnReset=ev.target.closest('[data-gp-cfg-reset]');
-  if(btnReset){_gpGuardarMultiplo(btnReset.dataset.gpCfgReset,fila,0,0,null);return;}
+  if(btnReset){
+    if(fila.hasAttribute('data-gp-cfg-manual')){
+      // Pendiente hasta tocar "Guardar": se avisa en el mismo cuadro y no se toca el servidor todavía.
+      fila.dataset.gpCfgResetPendiente='1';
+      btnReset.disabled=true;btnReset.textContent='Volverá a automático al guardar';
+      return;
+    }
+    _gpGuardarMultiplo(btnReset.dataset.gpCfgReset,fila,0,0,null);return;
+  }
 }
 function _gpCfgOnChange(ev){
   const input=ev.target.closest('[data-gp-cfg-num],[data-gp-cfg-empaque]');
@@ -11054,22 +11291,25 @@ function _gpCfgAjustar(fila,delta){
 // Timer por fila (guardado en la propia fila, no en una variable compartida) — así editar dos
 // productos distintos dentro de la ventana de 500ms no cancela el guardado pendiente del otro.
 function _gpCfgProgramarGuardado(fila){
+  // En el carrito y en Armar pedido (filas con botón Guardar) NO se guarda solo: los cambios quedan en pantalla hasta tocar "Guardar".
+  if(fila.hasAttribute('data-gp-cfg-manual'))return;
   clearTimeout(fila._gpCfgDebounceTimer);
-  fila._gpCfgDebounceTimer=setTimeout(()=>{
-    const ref=fila.dataset.gpCfgRef;
-    const modo=fila.dataset.gpCfgModo;
-    // Si se está viendo/editando en modo pack, el campito "1 caja = N und" manda; si está en
-    // modo Und no se toca ningún empaque ya guardado (se reenvía igual para no borrarlo).
-    const empaqueExistente=(DB.empaquesProducto&&DB.empaquesProducto[ref])||0;
-    const fmtActual=modo==='pack'?_gpCfgFmtActual(fila):(empaqueExistente||1);
-    const empaqueAGuardar=modo==='pack'?fmtActual:empaqueExistente;
-    const palabraExistente=(DB.palabrasProducto&&DB.palabrasProducto[ref])||null;
-    const palabra=modo==='pack'?(fila.dataset.gpCfgPalabra||'caja'):palabraExistente;
-    const input=fila.querySelector('[data-gp-cfg-num]');
-    const valor=Math.max(0,Math.round(Number(input.value))||0);
-    const valorEnUnidades=modo==='pack'?valor*fmtActual:valor;
-    _gpGuardarMultiplo(ref,fila,valorEnUnidades,empaqueAGuardar,palabra);
-  },500);
+  fila._gpCfgDebounceTimer=setTimeout(()=>_gpCfgGuardarAhora(fila),500);
+}
+function _gpCfgGuardarAhora(fila){
+  const ref=fila.dataset.gpCfgRef;
+  const modo=fila.dataset.gpCfgModo;
+  // Si se está viendo/editando en modo pack, el campito "1 caja = N und" manda; si está en
+  // modo Und no se toca ningún empaque ya guardado (se reenvía igual para no borrarlo).
+  const empaqueExistente=(DB.empaquesProducto&&DB.empaquesProducto[ref])||0;
+  const fmtActual=modo==='pack'?_gpCfgFmtActual(fila):(empaqueExistente||1);
+  const empaqueAGuardar=modo==='pack'?fmtActual:empaqueExistente;
+  const palabraExistente=(DB.palabrasProducto&&DB.palabrasProducto[ref])||null;
+  const palabra=modo==='pack'?(fila.dataset.gpCfgPalabra||'caja'):palabraExistente;
+  const input=fila.querySelector('[data-gp-cfg-num]');
+  const valor=Math.max(0,Math.round(Number(input.value))||0);
+  const valorEnUnidades=modo==='pack'?valor*fmtActual:valor;
+  _gpGuardarMultiplo(ref,fila,valorEnUnidades,empaqueAGuardar,palabra);
 }
 document.getElementById('gp-prod-lista').addEventListener('change',_gpCfgOnChange);
 // Guarda (o borra si ambos quedan en 0) el mínimo/empaque/palabra manual de un producto.
@@ -11097,6 +11337,14 @@ async function _gpGuardarMultiplo(ref,fila,valorEnUnidades,empaqueEnUnidades,pal
     // El próximo guardado (cuando saquen el foco, vía el evento 'change') sí repinta normal.
     const activo=document.activeElement;
     const sigueEditando=fila&&(activo===fila.querySelector('[data-gp-cfg-num]')||activo===fila.querySelector('[data-gp-cfg-empaque]'));
+    // Acordeón de mínimo de pedido dentro de Armar pedido (ver mpToggleHTML/toggleMinimoPedido)
+    // — a diferencia de #fp-pane-minimo/#gp-prod-lista (siempre fuera de #ptbody, por eso el
+    // render() de más abajo nunca los tocaba), este panel vive DENTRO de #ptbody: un
+    // render()/renderTable() completo ahí destruiría el propio panel/input a mitad de edición y
+    // reiniciaría el scroll de toda la lista (mismo motivo por el que toggleFavorito tampoco usa
+    // render() completo). Se calcula ya acá, fuera del if de abajo, porque también hace falta
+    // para decidir si el render() final de esta función corre o no.
+    const enPanelPedidos=fila&&fila.closest&&fila.closest('[data-mp-panel-ref]');
     const enCarrito=fila&&fila.closest&&fila.closest('.oline-mp');
     if(!sigueEditando){
       // Esta misma fila se reusa dentro de la Ficha del producto (fpPaneMinimo) — ahí no hay
@@ -11108,6 +11356,23 @@ async function _gpGuardarMultiplo(ref,fila,valorEnUnidades,empaqueEnUnidades,pal
       if(enFicha){
         const itActualizado=DB.items.find(x=>x.ref===ref);
         if(itActualizado)document.getElementById('fp-pane-minimo').innerHTML=_gpFilaConfig(itActualizado);
+      }else if(enPanelPedidos){
+        // Se repinta SOLO la fila puntual que se acaba de editar (rowHTML ya refleja el
+        // fmt/min recién guardado, vía DB.items actualizado + retagAll() de arriba) y se deja
+        // el panel abierto con el resultado, por si el usuario sigue ajustando.
+        const itActualizado=DB.items.find(x=>x.ref===ref);
+        const celda=enPanelPedidos.closest('.card-cell');
+        if(itActualizado&&celda&&_tbState){
+          const estabaAbierto=!enPanelPedidos.classList.contains('hidden');   // si el usuario ya tocó "Guardar", no se reabre
+          celda.outerHTML=rowHTML(itActualizado,analyze(itActualizado),_tbState.f);
+          const nuevaCelda=document.querySelector('.card-cell[data-ref="'+CSS.escape(ref)+'"]');
+          const nuevoPanel=nuevaCelda&&nuevaCelda.querySelector('[data-mp-panel-ref]');
+          if(nuevoPanel&&estabaAbierto){nuevoPanel.innerHTML=_gpFilaConfig(itActualizado,true);nuevoPanel.classList.remove('hidden');}
+        }
+        // El fmt/min recién guardado puede cambiar cómo se interpreta una cantidad YA puesta en
+        // el carrito para este producto (unidades vs. packs) — se refresca el carrito/escala,
+        // pero SIN renderTable() (ver el comentario de enPanelPedidos, arriba).
+        try{renderOrder();renderScale();}catch(_){}
       }else if(enCarrito){
         /* el render() de más abajo repinta el carrito y deja este panel abierto (_mpCartAbierto) */
       }else{
@@ -11118,7 +11383,10 @@ async function _gpGuardarMultiplo(ref,fila,valorEnUnidades,empaqueEnUnidades,pal
         }
       }
     }
-    if(!(enCarrito&&sigueEditando))try{render();}catch(_){}
+    // Igual que antes: corre pase lo que pase con sigueEditando (Ficha/Configuración viven
+    // fuera de #ptbody, nunca se ven afectados) — salvo el panel de Armar pedido, que ya se
+    // encargó de refrescar lo que corresponde sin tocar renderTable().
+    if(!enPanelPedidos&&!(enCarrito&&sigueEditando))try{render();}catch(_){}
     sonidoGuardado();
     showToast('Mínimo actualizado');
   }catch(e){
@@ -18731,13 +18999,22 @@ document.getElementById('ll-cerrar').onclick=()=>document.getElementById('ll-ov'
 async function marcarPedidoRealizado(lines,canal,fechaLlegadaEstimada,provContexto){
   if(!lines||!lines.length)return false;
   const items=lines.map(l=>{const costoUnitario=tierCostUn(l.it);return{sku:l.it.ref,barcode:l.it.barcode||'',nombre:l.it.nombre,proveedor:provContexto||l.it.proveedorNombre||l.it.prov,cantidad:l.q,costoUnitario:costoUnitario};});
-  let j;
+  let j,encolar=false;
   try{
     const res=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'marcar_pedido_realizado',payload:{items:items,canal:canal,fechaLlegadaEstimada:fechaLlegadaEstimada||''}})});
     j=await res.json();
   }catch(e){
-    showToast('Error de conexión — el pedido no se guardó, intentá de nuevo');
-    return false;
+    encolar=true;
+  }
+  if(!encolar&&(!j||!j.ok)&&_errorPedidoReintentable(j&&j.error))encolar=true;
+  if(encolar){
+    // El servidor no responde (sin internet o límite diario de la base de datos): el pedido queda guardado
+    // en este celular y se envía solo apenas el servidor vuelva a responder (ver vaciarColaPedidos).
+    const cola=_colaPedLeer();
+    cola.push({ts:Date.now(),payload:{items:items,canal:canal,fechaLlegadaEstimada:fechaLlegadaEstimada||''}});
+    _colaPedGuardar(cola);
+    showToast('El servidor no responde: el pedido quedó guardado en este celular y se enviará solo cuando vuelva ('+cola.length+' en espera)');
+    j={ok:true,omitidos:[]};
   }
   if(!j||!j.ok){
     showToast('Error al guardar el pedido: '+((j&&j.error)||'no se pudo')+' — intentá de nuevo');
@@ -18776,6 +19053,36 @@ async function marcarPedidoRealizado(lines,canal,fechaLlegadaEstimada,provContex
   }
   return true;
 }
+// Cola de pedidos que no se pudieron enviar (sin internet o límite diario de la base de datos).
+// marcar_pedido_realizado guarda por sku (reemplaza), así que reenviar un pedido nunca lo duplica.
+const COLA_PED_KEY='cumpas_cola_pedidos'+(MODO_SUPABASE?'_sb':'');
+function _colaPedLeer(){try{const a=JSON.parse(localStorage.getItem(COLA_PED_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return [];}}
+function _colaPedGuardar(a){try{localStorage.setItem(COLA_PED_KEY,JSON.stringify(a));}catch(e){}}
+function _errorPedidoReintentable(msg){return /exceeded D1|daily row (write|read) limit|free tier|failed to fetch|network|timeout|HTTP 5\d\d/i.test(String(msg||''));}
+let _colaPedEnviando=false;
+async function vaciarColaPedidos(){
+  if(_colaPedEnviando)return;
+  if(!_colaPedLeer().length)return;
+  _colaPedEnviando=true;
+  try{
+    let enviados=0;
+    for(const p of _colaPedLeer()){
+      let j=null;
+      try{
+        const res=await fetch(SYNC_URL,{method:'POST',body:JSON.stringify({action:'marcar_pedido_realizado',payload:p.payload})});
+        j=await res.json();
+      }catch(e){break;}
+      const quitar=()=>_colaPedGuardar(_colaPedLeer().filter(x=>x.ts!==p.ts));
+      if(j&&j.ok){quitar();enviados++;}
+      else if(!j||_errorPedidoReintentable(j.error))break;
+      else{quitar();showToast('Un pedido guardado en el celular no se pudo registrar: '+(j.error||'error del servidor'));}
+    }
+    if(enviados)showToast(enviados+' pedido(s) que estaban en espera ya se enviaron al servidor ✓');
+  }finally{_colaPedEnviando=false;}
+}
+setTimeout(vaciarColaPedidos,4000);
+setInterval(vaciarColaPedidos,60000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')vaciarColaPedidos();});
 // "Finalizar como incompleto" (Recepción de productos) — cierra el pedido de un proveedor
 // aunque no haya llegado completo. Solo toca los artículos que TODAVÍA no tienen recepción
 // registrada (estado 'confirmado'): pasan a 'incompleto' y quedan libres para pedirse de
@@ -19291,7 +19598,7 @@ function confirmarPedidoConCanal(canal){
     onConfirm:async(fecha)=>{
       const chkSJ=document.getElementById('cp2-sj-chk');
       const usarSJ=!!(txtSJ&&sjPend.length&&chkSJ&&chkSJ.checked);
-      if(usarSJ)txt=txtSJ;
+      const textoFinal=usarSJ?txtSJ:txt;
       const btn=document.getElementById(btnId);
       if(btn)btn.disabled=true;
       // Los productos que se sacaron de un pedido confirmado que se estaba editando (ver
@@ -19311,8 +19618,8 @@ function confirmarPedidoConCanal(canal){
       if(canal==='whatsapp'){
         const copiado=()=>{showToast('Pedido copiado ✓ Pégalo en WhatsApp'+(lines.length?' · carrito vaciado':''));btn.classList.add('copied');setTimeout(()=>btn.classList.remove('copied'),1400);};
         if(usarSJ){rvMarcarInformados(sjPend.map(x=>x.filaIndex));}
-        if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(copiado,()=>{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();copiado();});
-        else{const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();copiado();}
+        if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(textoFinal).then(copiado,()=>{const ta=document.createElement('textarea');ta.value=textoFinal;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();copiado();});
+        else{const ta=document.createElement('textarea');ta.value=textoFinal;document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();copiado();}
       }else{
         showToast('Pedido marcado como realizado ('+lines.length+' producto'+(lines.length===1?'':'s')+') · carrito vaciado');
       }
@@ -19330,30 +19637,36 @@ document.getElementById('btn-copy').onclick=()=>confirmarPedidoConCanal('whatsap
 
 // listeners delegados (no reconstruyen la tabla -> el teclado no se cierra)
 (function(){const tb=document.getElementById('ptbody');
-  tb.addEventListener('click',e=>{const b=e.target.closest('.qbtn');if(b)stepQty(b);});
-  tb.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('qty-in'))onQty(e.target);});
+  // data-gp-cfg-d/data-gp-cfg-num: el editor de mínimo de pedido (ver mpToggleHTML,
+  // _gpFilaConfig) reusa las clases .qbtn/.qty-in tal cual para heredar el mismo estilo visual
+  // del stepper del carrito — pero NO es un stepper de carrito (no tiene data-ref/data-fmt, ni
+  // vive dentro de .qcell), así que hay que excluirlo acá para no llamar stepQty()/onQty() sobre
+  // él por error (reventaba: inp.closest('.qcell') daba null). Esos controles ya los maneja
+  // _gpCfgOnClick/_gpCfgOnChange (delegados aparte, ver más abajo en el archivo).
+  tb.addEventListener('click',e=>{const b=e.target.closest('.qbtn');if(b&&!b.hasAttribute('data-gp-cfg-d'))stepQty(b);});
+  tb.addEventListener('input',e=>{if(e.target.classList&&e.target.classList.contains('qty-in')&&!e.target.hasAttribute('data-gp-cfg-num'))onQty(e.target);});
 })();
 // ===================== PANEL PROVEEDORES DEL DÍA =====================
 // Días: Dom=0 Lun=1 Mar=2 Mié=3 Jue=4 Vie=5 Sáb=6
 // r:[diaPedido, ...]   retiro:true = lo retiras tú (Lo Valledor)
 const DOW_LBL=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 const CAL_PROV=[
-  {n:'Coca-Cola',          r:[2,5]},
+  {n:'Coca-Cola',          r:[2,5], p:['COCA COLA']},
   {n:'CCU',                r:[2,5]},
   {n:'Palta',              r:[1,4]},
-  {n:'Frutas Lo Valledor', r:[2,5], retiro:true},
-  {n:'Mc Kay',             r:[2]},
+  {n:'Frutas Lo Valledor', r:[2,5], retiro:true, p:['LO VALLEDOR']},
+  {n:'Mc Kay',             r:[2], p:['MCKAY']},
   {n:'Soprole',            r:[4]},
   {n:'Ideal',              r:[4]},
   {n:'Carozzi',            r:[4]},
   {n:'Marco Polo',         r:[4]},
-  {n:'Lucchetti',          r:[5]},
+  {n:'Lucchetti',          r:[5], p:['TRESMONTES LUCCHETTI']},
   {n:'San Jorge',          r:[4]},
-  {n:'Nestlé',             r:[2]},
-  {n:'Comercial Arcaya',   r:[2]},
+  {n:'Nestlé',             r:[2], p:['NESTLE']},
+  {n:'Comercial Arcaya',   r:[2], p:['ARCAYA']},
   {n:'Tres Vertientes',    r:[1]},
   {n:'Arcor',              r:[5]},
-  {n:'Comercial Boom',     r:[2]},
+  {n:'Comercial Boom',     r:[2], p:['BOOM']},
   {n:'Promerco',           r:[3]},
   {n:'Oreo',               r:[3]},
   {n:'Dinac',              r:[3], nota:'cada 15 días'}
@@ -19508,10 +19821,47 @@ function calcularProveedoresHoy(fechaISO){
     if(pide){
       let sub=p.retiro?'Pedir/retirar hoy (Lo Valledor)':'Pedir hoy';
       if(p.nota)sub+=' · '+p.nota;
-      filas.push({nombre:p.n,sub,pide});
+      const provReal=_calProvNombreReal(p);
+      filas.push({nombre:p.n,sub,pide,provReal,n:_calProvArticulosAPedir(provReal)});
     }
   });
+  // Los que tienen más artículos por pedir primero: lo urgente se ve de inmediato.
+  filas.sort((a,b)=>b.n-a.n);
   return filas;
+}
+// Proveedor real de una fila del calendario, artículos por pedir y carrito armado con un toque (igual que Marín).
+function _calProvNombreReal(p){
+  const reales=(DB&&DB.provsReal)||[];
+  const cand=(p.p||[]).concat([p.n]);
+  for(const c of cand){
+    const hit=reales.find(x=>normTxt(x.prov)===normTxt(c));
+    if(hit)return hit.prov;
+  }
+  return null;
+}
+function _calProvArticulosAPedir(provReal){
+  if(!provReal||!DB||!DB.items)return 0;
+  let n=0;
+  itemsFor(provReal).forEach(it=>{
+    if(it.ref in state.edits){if(state.edits[it.ref]>0)n++;}
+    else{try{if(analyze(it).sug>0)n++;}catch(e){}}
+  });
+  return n;
+}
+function pedirProveedorDelDia(provReal){
+  if(!provReal){showToast('Este proveedor no está en el catálogo de la app');return;}
+  try{
+    state.search='';
+    itemsFor(provReal).forEach(it=>{
+      if(it.ref in state.edits)return;
+      const a=analyze(it);
+      if(a.sug>0)state.edits[it.ref]=a.sug;
+    });
+    showScreen('pedido');
+    pickProv(provReal);
+    toggleCarrito(true);
+    persistUI();
+  }catch(e){showToast('No se pudo abrir el carrito');}
 }
 let _provDayExpandido=false;
 const PROV_DAY_COMPACTO=4; // filas visibles antes de "Ver todos" — el resto queda a un toque
@@ -19529,11 +19879,17 @@ function renderProvDay(){
   }else{
     const verTodos=_provDayExpandido||filas.length<=PROV_DAY_COMPACTO;
     const visibles=verTodos?filas:filas.slice(0,PROV_DAY_COMPACTO);
-    h+=visibles.map(f=>`<div class="pd-prov-row"><span class="pd-prov-ic">${f.pide?'':''}</span><span class="pd-prov-txt"><span class="pd-prov-nom">${f.nombre}</span><span class="pd-prov-sub">${f.sub}</span></span></div>`).join('');
+    h+=visibles.map((f,i)=>`<div class="pd-prov-row pd-prov-pedir${f.n>0?' pd-prov-pedir-act':''}" data-i="${i}" role="button" tabindex="0"><span class="pd-prov-txt"><span class="pd-prov-nom">${f.nombre}</span><span class="pd-prov-sub">${f.sub}</span></span><span class="pd-prov-badge${f.n>0?'':' pd-prov-badge-0'}" aria-label="${f.n} artículos a pedir">${f.n}<small>${f.n===1?'artículo':'artículos'}</small></span><span class="pd-prov-caret" style="transform:none">›</span></div>`).join('');
     if(!verTodos)h+=`<button type="button" class="pd-verTodos" id="provday-ver-todos">Ver todos (${filas.length}) →</button>`;
   }
   h+='<div class="pd-note">'+ico('reloj',14)+' Evercrisp: pedir con 48 h de anticipación. · Dinac es quincenal: confirma si esta semana corresponde.</div>';
   el.innerHTML=h;
+  el.querySelectorAll('.pd-prov-pedir').forEach(row=>{
+    const f=filas[Number(row.dataset.i)];
+    const ir=()=>pedirProveedorDelDia(f&&f.provReal);
+    row.onclick=ir;
+    row.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();ir();}};
+  });
   const btnVerTodos=document.getElementById('provday-ver-todos');
   if(btnVerTodos)btnVerTodos.onclick=()=>{_provDayExpandido=true;renderProvDay();};
   try{renderProvHoyReal();}catch(e){} // mismo refresco para el bloque de pedidos confirmados reales, ver más abajo
